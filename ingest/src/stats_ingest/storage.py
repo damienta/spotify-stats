@@ -58,6 +58,15 @@ def album_stat_name(name: str, artist: str) -> str:
     return f"album#{hashlib.sha256(key.encode()).hexdigest()[:16]}"
 
 
+def track_stat_name(name: str, artist: str) -> str:
+    """The stats item holding one song's page, for example `track#5b0d...`.
+
+    A song is its name plus its artist, keyed like album_stat_name.
+    """
+    key = f"{artist.casefold()}\x00{name.casefold()}"
+    return f"track#{hashlib.sha256(key.encode()).hexdigest()[:16]}"
+
+
 def user_prefixes(user_id: str) -> list[str]:
     """Every S3 prefix holding one user's data; deleting an account empties all of them."""
     return [

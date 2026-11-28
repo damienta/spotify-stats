@@ -255,6 +255,9 @@ def _rows(documents: dict[str, dict[str, Any]]) -> list[tuple[tuple, str, str, d
                 "top_tracks": doc["data"]["top_tracks"],
                 "top_albums": doc["data"].get("top_albums", []),
             }
+        if base == "track":
+            # A song page: its cover and link.
+            lists = {"top_tracks": [doc["data"]]}
         if base == "album":
             # The cover (found through one of its tracks), then its songs' covers.
             lists = {"top_albums": [doc["data"]], "top_tracks": doc["data"]["top_tracks"]}
@@ -307,6 +310,8 @@ def add_tracklists(documents: dict[str, dict[str, Any]], catalog: Catalog) -> No
                 "url": f"https://open.spotify.com/track/{s['id']}" if s.get("id") else None,
                 "hours": played.get("hours", 0),
                 "streams": played.get("streams", 0),
+                # Whether the song has its own page (stats_jobs.documents.mark_song_pages).
+                "page": played.get("page", False),
                 # Your hours on it in each shorter range, for the range buttons.
                 "hours_by_range": {
                     window: hours.get(played.get("name"), 0)

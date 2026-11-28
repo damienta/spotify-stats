@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ApiError, api, type StatDocument } from './api'
 import type {
   AlbumPage,
+  TrackPage,
   ArtistPage,
   Compare,
   Friend,
@@ -56,6 +57,20 @@ export function useAlbum(name: string, artist: string) {
     queryFn: () =>
       api<StatDocument<AlbumPage>>(
         `/me/album?name=${encodeURIComponent(name)}&artist=${encodeURIComponent(artist)}`,
+      ),
+    retry,
+    staleTime: 5 * 60_000,
+    select: (doc) => doc.data,
+  })
+}
+
+/** One of your top songs' pages; a 404 means it isn't in your top songs. */
+export function useTrack(name: string, artist: string) {
+  return useQuery({
+    queryKey: ['stat', 'track', artist.toLowerCase(), name.toLowerCase()],
+    queryFn: () =>
+      api<StatDocument<TrackPage>>(
+        `/me/track?name=${encodeURIComponent(name)}&artist=${encodeURIComponent(artist)}`,
       ),
     retry,
     staleTime: 5 * 60_000,
