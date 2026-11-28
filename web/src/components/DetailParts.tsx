@@ -4,10 +4,10 @@
 import type { ReactNode } from 'react'
 
 import { Artwork } from '@/components/Artwork'
-import { MaybeLink } from '@/components/MaybeLink'
 import { Minutes } from '@/components/Minutes'
 import { type ChartPoint, MinutesChart } from '@/components/MinutesChart'
 import { Section } from '@/components/Section'
+import { SongLink } from '@/components/SongLink'
 import SpotlightCard from '@/components/SpotlightCard'
 import { ago, count, listened } from '@/lib/format'
 import type { Period, RankWindow, TopRow } from '@/lib/types'
@@ -55,6 +55,19 @@ export const longDate = (iso: string) =>
     month: 'long',
     year: 'numeric',
   })
+
+/** One line of a Highlights card: a label, and the fact on the right. */
+export function Fact({ label, value, hint }: { label: string; value: ReactNode; hint?: string }) {
+  return (
+    <div className="flex items-baseline justify-between gap-4 py-2.5">
+      <p className="text-sm text-muted">{label}</p>
+      <div className="min-w-0 text-right">
+        <p className="truncate font-semibold">{value}</p>
+        {hint && <p className="text-xs text-faint">{hint}</p>}
+      </div>
+    </div>
+  )
+}
 
 export function Tile({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -139,8 +152,11 @@ export function Tracks({ title, tracks }: { title: string; tracks: TopRow[] }) {
         <ol>
           {tracks.map((t, i) => (
             <li key={t.name}>
-              <MaybeLink
-                href={t.url}
+              <SongLink
+                name={t.name}
+                artist={t.artist_name}
+                page={t.page}
+                url={t.url}
                 className="group flex items-center gap-3 rounded-xl p-2 transition-colors hover:bg-white/5"
               >
                 <span className="w-6 text-right text-sm font-semibold text-faint tabular">{i + 1}</span>
@@ -154,7 +170,7 @@ export function Tracks({ title, tracks }: { title: string; tracks: TopRow[] }) {
                   </p>
                   <p className="text-faint tabular">{count(t.streams)} streams</p>
                 </div>
-              </MaybeLink>
+              </SongLink>
             </li>
           ))}
         </ol>

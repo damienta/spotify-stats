@@ -43,6 +43,8 @@ export interface TopRow {
   // From Spotify's catalogue; missing until the stats job has looked the row up.
   image?: string | null
   url?: string | null
+  /** On artist and album pages: whether the song has its own page. */
+  page?: boolean
 }
 
 export interface Period {
@@ -144,6 +146,8 @@ export interface TracklistRow {
   url?: string | null
   /** Your hours on it in the shorter ranges; all time is `hours`. */
   hours_by_range?: Partial<Record<RankWindow, number>>
+  /** Whether the song has its own page. */
+  page?: boolean
 }
 
 export type RankWindow = '4_weeks' | '6_months' | '12_months' | 'all_time'
@@ -167,6 +171,29 @@ export interface AlbumPage {
   /** The album's songs in order, with your plays (0 for unplayed). Missing until Spotify
    *  has been asked for it, usually by the next hourly run. */
   tracklist?: TracklistRow[]
+  image?: string | null
+  url?: string | null
+}
+
+/** One of your top songs: how much, since when, and your records with it. */
+export interface TrackPage {
+  name: string
+  artist_name: string
+  album_name: string | null
+  minutes: number
+  streams: number
+  artist_minutes: number
+  /** Its place among the artist's songs you play: 1 is your favourite. */
+  artist_rank: number
+  first_played: string
+  last_played: string
+  ranks: Record<RankWindow, number | null>
+  minutes_by_month: Period[]
+  most_in_a_day: number
+  most_in_a_day_on: string | null
+  longest_streak: number
+  /** Plays stopped before 30 seconds, out of every play: 0 to 1. */
+  skip_rate: number
   image?: string | null
   url?: string | null
 }

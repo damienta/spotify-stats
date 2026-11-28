@@ -1,13 +1,13 @@
 import { motion } from 'framer-motion'
 import { ExternalLink } from 'lucide-react'
-import { type ReactNode, useState } from 'react'
+import { useState } from 'react'
 
 import { Artwork } from '@/components/Artwork'
 import BlurText from '@/components/BlurText'
-import { History, RANGES, Ranks, Tile } from '@/components/DetailParts'
-import { MaybeLink } from '@/components/MaybeLink'
+import { Fact, History, RANGES, Ranks, Tile } from '@/components/DetailParts'
 import { Section } from '@/components/Section'
 import { Segmented } from '@/components/Segmented'
+import { SongLink } from '@/components/SongLink'
 import SpotlightCard from '@/components/SpotlightCard'
 import { Problem, Skeleton } from '@/components/States'
 import { Button } from '@/components/ui/button'
@@ -74,6 +74,7 @@ interface Song {
   name: string
   hours: number
   url?: string | null
+  page?: boolean
 }
 
 /** The songs to list: the tracklist for a range, or your top songs until it's been fetched. */
@@ -85,6 +86,7 @@ function songsFor(page: AlbumPage, range: RankWindow): Song[] {
       name: t.name,
       hours: t.hours,
       url: t.url,
+      page: t.page,
     }))
   }
   const discs = new Set(page.tracklist.map((t) => t.disc)).size
@@ -94,6 +96,7 @@ function songsFor(page: AlbumPage, range: RankWindow): Song[] {
     name: t.name,
     hours: range === 'all_time' ? t.hours : (t.hours_by_range?.[range] ?? 0),
     url: t.url,
+    page: t.page,
   }))
 }
 
@@ -140,8 +143,11 @@ function Songs({ page }: { page: AlbumPage }) {
             const played = s.hours > 0
             return (
               <motion.li key={s.key} layout="position" transition={{ duration: 0.25 }}>
-                <MaybeLink
-                  href={s.url}
+                <SongLink
+                  name={s.name}
+                  artist={page.artist_name}
+                  page={s.page}
+                  url={s.url}
                   className="group flex items-baseline gap-3 rounded-lg px-2 py-1.5 text-sm transition-colors hover:bg-white/5"
                 >
                   <span className="w-7 shrink-0 text-right text-xs text-faint tabular">
@@ -163,7 +169,7 @@ function Songs({ page }: { page: AlbumPage }) {
                   >
                     {played ? listened(s.hours * 60) : '–'}
                   </span>
-                </MaybeLink>
+                </SongLink>
               </motion.li>
             )
           })}
@@ -175,17 +181,6 @@ function Songs({ page }: { page: AlbumPage }) {
 
 const pct = (share: number) => `${(share * 100).toFixed(share < 0.1 ? 1 : 0)}%`
 
-function Fact({ label, value, hint }: { label: string; value: ReactNode; hint?: string }) {
-  return (
-    <div className="flex items-baseline justify-between gap-4 py-2.5">
-      <p className="text-sm text-muted">{label}</p>
-      <div className="min-w-0 text-right">
-        <p className="truncate font-semibold">{value}</p>
-        {hint && <p className="text-xs text-faint">{hint}</p>}
-      </div>
-    </div>
-  )
-}
 
 /** A few things worked out from the page: favourite song, what you play lately, and more. */
 function Highlights({ page }: { page: AlbumPage }) {
