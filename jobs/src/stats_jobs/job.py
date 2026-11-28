@@ -65,13 +65,13 @@ class JobResult:
     imported: int = 0
 
 
-# Per-artist and per-album pages: built only for the current top 50s, so the ones left over
-# from artists and albums that dropped out are deleted after each build.
-PAGE_PREFIXES = ("artist#", "album#")
+# Per-artist, per-album and per-song pages: built only for the current top 50s, so the ones
+# left over from those that dropped out are deleted after each build.
+PAGE_PREFIXES = ("artist#", "album#", "track#")
 
 
 def remove_old_pages(stats_table: Any, user_id: str, keep: set[str]) -> int:
-    """Delete the user's artist and album pages that this build didn't write. Returns how
+    """Delete the user's artist, album and song pages that this build didn't write. Returns how
     many went. Without this an old page would stay reachable, frozen at its last update."""
     old = []
     for prefix in PAGE_PREFIXES:

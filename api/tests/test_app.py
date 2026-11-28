@@ -22,7 +22,13 @@ from stats_api.app import (
 from stats_api.friends import FriendsTable
 from stats_api.sessions import sign
 from stats_ingest.spotify import SpotifyConfig, Tokens
-from stats_ingest.storage import UsersTable, album_stat_name, artist_stat_name, new_user
+from stats_ingest.storage import (
+    UsersTable,
+    album_stat_name,
+    artist_stat_name,
+    new_user,
+    track_stat_name,
+)
 
 SETTINGS = Settings(
     SpotifyConfig("client-id", "client-secret", "https://api.example/auth/callback"),
@@ -224,6 +230,19 @@ def test_album_pages_need_the_album_and_its_artist(client):
     assert client.get("/me/album", params={"name": "Debut"}, headers=auth()).status_code == 422
     params = {"name": "Debut", "artist": "Jack Wolf"}
     assert client.get("/me/album", params=params).status_code == 401
+
+
+def test_song_pages_need_the_song_and_its_artist(client):
+    put_stat(track_stat_name("Roads", "Jack Wolf"), {"name": "Roads", "minutes": 9})
+
+    for name, artist in (("Roads", "Jack Wolf"), ("roads", "JACK WOLF")):
+        response = client.get("/me/track", params={"name": name, "artist": artist}, headers=auth())
+        assert response.json()["data"] == {"name": "Roads", "minutes": 9}
+    other = client.get("/me/track", params={"name": "Roads", "artist": "Nobody"}, headers=auth())
+    assert other.status_code == 404
+    assert client.get("/me/track", params={"name": "Roads"}, headers=auth()).status_code == 422
+    params = {"name": "Roads", "artist": "Jack Wolf"}
+    assert client.get("/me/track", params=params).status_code == 401
 
 
 def test_list_stats_hides_internal_items(client):

@@ -13,11 +13,13 @@ from typing import Any
 
 import duckdb
 
+from stats_ingest.storage import track_stat_name
 from stats_jobs.albums import album_pages
 from stats_jobs.artists import artist_pages
 from stats_jobs.behaviour import discoveries, most_skipped, on_repeat, skip_rate
 from stats_jobs.habits import Grain, listening_clock, minutes_by, streaks
 from stats_jobs.stats import top, totals
+from stats_jobs.tracks import track_pages
 from stats_jobs.windows import LOCAL_TZ, Window, standard_windows, year
 
 TOP_LIMIT = 100
@@ -93,6 +95,7 @@ def build_documents(
     albums = album_pages(con, stats, windows)
     stats.update(albums)
     stats.update(artist_pages(con, stats, albums))
+    stats.update(track_pages(con, stats))
     for y in years_listened(con):
         stats[f"wrapped#{y}"] = wrapped(con, y)
 
@@ -106,11 +109,24 @@ def build_documents(
         }
         for stat_name, data in stats.items()
     }
+    mark_song_pages(documents)
     for stat_name, doc in documents.items():
         size = len(json.dumps(doc).encode())
         if size > MAX_DOCUMENT_BYTES:
             raise ValueError(f"{stat_name} is {size:,} bytes, over {MAX_DOCUMENT_BYTES:,}")
     return documents
+
+
+def mark_song_pages(documents: dict[str, dict[str, Any]]) -> None:
+    """Flag the songs on artist and album pages that have their own page (`page`), so the
+    app opens those and sends the rest to Spotify."""
+    for stat_name, doc in documents.items():
+        if not stat_name.startswith(("artist#", "album#")):
+            continue
+        data = doc["data"]
+        for row in data["top_tracks"]:
+            artist = row.get("artist_name") or data.get("artist_name") or data["name"]
+            row["page"] = track_stat_name(row["name"], artist) in documents
 
 
 def to_json(value: Any) -> Any:

@@ -10,6 +10,7 @@ import { OpenArtist, artistInPath, artistPath } from './lib/artist'
 import { OpenFriend, forgetInvite, friendInPath, friendPath, startInvite } from './lib/friends'
 import { fadeTransition } from './lib/motion'
 import { useSettings } from './lib/settings'
+import { OpenTrack, type TrackKey, trackInPath, trackPath } from './lib/track'
 import { cn } from './lib/utils'
 
 // Each screen is its own download, so the first visit only loads what it shows: the login
@@ -27,6 +28,7 @@ const Gigs = lazy(() => import('./screens/Gigs').then((m) => ({ default: m.Gigs 
 const Artist = lazy(() => import('./screens/Artist').then((m) => ({ default: m.Artist })))
 const Import = lazy(() => import('./screens/Import').then((m) => ({ default: m.Import })))
 const Album = lazy(() => import('./screens/Album').then((m) => ({ default: m.Album })))
+const Track = lazy(() => import('./screens/Track').then((m) => ({ default: m.Track })))
 const Friends = lazy(() => import('./screens/Friends').then((m) => ({ default: m.Friends })))
 const Friend = lazy(() => import('./screens/Friend').then((m) => ({ default: m.Friend })))
 const AddFriend = lazy(() =>
@@ -76,6 +78,8 @@ export function App() {
   const [artist, setArtist] = useState<string | null>(() => artistInPath())
   // An album's page the same way, at /album/<artist>/<album>.
   const [album, setAlbum] = useState<AlbumKey | null>(() => albumInPath())
+  // And a song's, at /track/<artist>/<song>.
+  const [track, setTrack] = useState<TrackKey | null>(() => trackInPath())
   // A friend's page works the same way at /friend/<id>; an artist page can open over it.
   const [friend, setFriend] = useState<string | null>(() => friendInPath())
   const [invite, setInvite] = useState<string | null>(pendingInvite)
@@ -90,6 +94,7 @@ export function App() {
       scrollTo.current = e.state?.scroll ?? 0
       setArtist(artistInPath())
       setAlbum(albumInPath())
+      setTrack(trackInPath())
       setFriend(friendInPath())
       setImporting(window.location.pathname === IMPORT_PATH)
     }
@@ -102,12 +107,22 @@ export function App() {
     setArtist(name)
     // From an album page: the artist's page replaces it; Back brings the album back.
     setAlbum(null)
+    setTrack(null)
     scrollTo.current = 0
   }, [])
 
   const openAlbum = useCallback((key: AlbumKey) => {
     push({ album: key }, albumPath(key))
     setAlbum(key)
+    setArtist(null)
+    setTrack(null)
+    scrollTo.current = 0
+  }, [])
+
+  const openTrack = useCallback((key: TrackKey) => {
+    push({ track: key }, trackPath(key))
+    setTrack(key)
+    setAlbum(null)
     setArtist(null)
     scrollTo.current = 0
   }, [])
@@ -149,6 +164,14 @@ export function App() {
     }
   }
 
+  const closeTrack = () => {
+    if (window.history.state?.track) window.history.back()
+    else {
+      window.history.replaceState(null, '', '/')
+      setTrack(null)
+    }
+  }
+
   const openImport = () => {
     push({ importing: true }, IMPORT_PATH)
     setImporting(true)
@@ -172,10 +195,11 @@ export function App() {
   }
 
   const go = (next: Tab) => {
-    if (artist || album || friend || importing) {
+    if (artist || album || track || friend || importing) {
       push(null, '/')
       setArtist(null)
       setAlbum(null)
+      setTrack(null)
       setFriend(null)
       setImporting(false)
     }
@@ -200,6 +224,8 @@ export function App() {
     ? 'invite'
     : importing
       ? 'import'
+    : track
+      ? `track:${track.artist}/${track.name}`
       : album
       ? `album:${album.artist}/${album.name}`
       : artist
@@ -211,6 +237,8 @@ export function App() {
     <AddFriend invite={invite} onDone={finishInvite} />
   ) : importing ? (
     <Import />
+  ) : track ? (
+    <Track track={track} />
   ) : album ? (
     <Album album={album} />
   ) : artist ? (
@@ -233,6 +261,7 @@ export function App() {
     <MotionConfig reducedMotion={settings.motion === 'reduce' ? 'always' : 'user'}>
       <OpenArtist.Provider value={openArtist}>
         <OpenAlbum.Provider value={openAlbum}>
+        <OpenTrack.Provider value={openTrack}>
         <div className={cn('min-h-screen', settings.motion === 'reduce' && 'reduce-motion')}>
           <a
             href="#main"
@@ -246,7 +275,7 @@ export function App() {
             tab={tab}
             onChange={go}
             onBack={
-              invite ? undefined : importing ? closeImport : album ? closeAlbum : artist ? closeArtist : friend ? closeFriend : undefined
+              invite ? undefined : importing ? closeImport : track ? closeTrack : album ? closeAlbum : artist ? closeArtist : friend ? closeFriend : undefined
             }
           />
           <main
@@ -273,6 +302,7 @@ export function App() {
             </AnimatePresence>
           </main>
         </div>
+        </OpenTrack.Provider>
         </OpenAlbum.Provider>
       </OpenArtist.Provider>
     </MotionConfig>

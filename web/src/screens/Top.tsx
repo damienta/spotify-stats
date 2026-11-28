@@ -3,9 +3,9 @@ import { type ReactNode, useState } from 'react'
 
 import { Artwork } from '@/components/Artwork'
 import BlurText from '@/components/BlurText'
-import { MaybeLink } from '@/components/MaybeLink'
 import { Minutes } from '@/components/Minutes'
 import { Segmented } from '@/components/Segmented'
+import { SongLink } from '@/components/SongLink'
 import SpotlightCard from '@/components/SpotlightCard'
 import { Problem, Skeleton } from '@/components/States'
 import { Button } from '@/components/ui/button'
@@ -38,8 +38,8 @@ const RANGES: { value: Range; label: string }[] = [
 const STEPS = [10, 50, 100]
 
 /**
- * Artists open their page in the app, and so do albums in the top 50 (the ones with a page).
- * Tracks, and albums further down, open in Spotify.
+ * Artists open their page in the app, and so do albums and songs in the top 50 (the ones
+ * with a page). Albums and songs further down open in Spotify.
  */
 function RowLink({
   row,
@@ -70,9 +70,15 @@ function RowLink({
   }
   if (kind !== 'artists') {
     return (
-      <MaybeLink href={row.url} className={className}>
+      <SongLink
+        name={row.name}
+        artist={row.artist_name}
+        page={kind === 'tracks' && rank <= PAGES_FROM_EACH}
+        url={row.url}
+        className={className}
+      >
         {children}
-      </MaybeLink>
+      </SongLink>
     )
   }
   return (

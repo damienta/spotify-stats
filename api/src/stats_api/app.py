@@ -9,6 +9,7 @@ GET /me/stats                            the stat names available
 GET /me/stats/{stat}?window=4_weeks      one stat document, e.g. top_tracks, habits, wrapped
 GET /me/artist?name=<artist>             one of your top artists' pages
 GET /me/album?name=<album>&artist=<a>    one of your top albums' pages
+GET /me/track?name=<song>&artist=<a>     one of your top songs' pages
 POST /me/import                          a one-time link to upload your listening history
 POST /me/import/process                  add what you uploaded to your stats, now
 GET /me/import                           how many uploads are still waiting to be added
@@ -80,6 +81,7 @@ from stats_ingest.storage import (
     env,
     new_user,
     spotify_config_from_ssm,
+    track_stat_name,
     user_prefixes,
 )
 
@@ -333,6 +335,20 @@ def get_album(
     item = stats.get_item(Key=key).get("Item")
     if item is None:
         raise HTTPException(404, "only your top albums have a page")
+    return _document(item)
+
+
+@app.get("/me/track")
+def get_track(
+    user_id: UserIdDep,
+    stats: StatsDep,
+    name: Annotated[str, Query(min_length=1, max_length=300)],
+    artist: Annotated[str, Query(min_length=1, max_length=300)],
+) -> dict[str, Any]:
+    key = {"user_id": user_id, "stat_name": track_stat_name(name, artist)}
+    item = stats.get_item(Key=key).get("Item")
+    if item is None:
+        raise HTTPException(404, "only your top songs have a page")
     return _document(item)
 
 
