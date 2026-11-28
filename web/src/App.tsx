@@ -25,6 +25,7 @@ const Settings = lazy(() =>
 const Top = lazy(() => import('./screens/Top').then((m) => ({ default: m.Top })))
 const Gigs = lazy(() => import('./screens/Gigs').then((m) => ({ default: m.Gigs })))
 const Artist = lazy(() => import('./screens/Artist').then((m) => ({ default: m.Artist })))
+const Import = lazy(() => import('./screens/Import').then((m) => ({ default: m.Import })))
 const Album = lazy(() => import('./screens/Album').then((m) => ({ default: m.Album })))
 const Friends = lazy(() => import('./screens/Friends').then((m) => ({ default: m.Friends })))
 const Friend = lazy(() => import('./screens/Friend').then((m) => ({ default: m.Friend })))
@@ -33,6 +34,7 @@ const AddFriend = lazy(() =>
 )
 
 const TAB_KEY = 'spotify-stats.tab'
+const IMPORT_PATH = '/import'
 // Runs once, before the first render: picks up ?token= after "Log in with Spotify".
 const loginError = finishLogin()
 // Then an invite from /add/<invite>, or one saved before going to log in.
@@ -77,6 +79,8 @@ export function App() {
   // A friend's page works the same way at /friend/<id>; an artist page can open over it.
   const [friend, setFriend] = useState<string | null>(() => friendInPath())
   const [invite, setInvite] = useState<string | null>(pendingInvite)
+  // The history import page, at /import, opened from Settings.
+  const [importing, setImporting] = useState(() => window.location.pathname === IMPORT_PATH)
   // Where to scroll once the next page shows: the top for a new page, back where you were
   // when going back.
   const scrollTo = useRef(0)
@@ -87,6 +91,7 @@ export function App() {
       setArtist(artistInPath())
       setAlbum(albumInPath())
       setFriend(friendInPath())
+      setImporting(window.location.pathname === IMPORT_PATH)
     }
     window.addEventListener('popstate', onPop)
     return () => window.removeEventListener('popstate', onPop)
@@ -144,6 +149,20 @@ export function App() {
     }
   }
 
+  const openImport = () => {
+    push({ importing: true }, IMPORT_PATH)
+    setImporting(true)
+    scrollTo.current = 0
+  }
+
+  const closeImport = () => {
+    if (window.history.state?.importing) window.history.back()
+    else {
+      window.history.replaceState(null, '', '/')
+      setImporting(false)
+    }
+  }
+
   const closeFriend = () => {
     if (window.history.state?.friend) window.history.back()
     else {
@@ -153,11 +172,12 @@ export function App() {
   }
 
   const go = (next: Tab) => {
-    if (artist || album || friend) {
+    if (artist || album || friend || importing) {
       push(null, '/')
       setArtist(null)
       setAlbum(null)
       setFriend(null)
+      setImporting(false)
     }
     setTab(next)
     scrollTo.current = 0
@@ -178,7 +198,9 @@ export function App() {
 
   const view = invite
     ? 'invite'
-    : album
+    : importing
+      ? 'import'
+      : album
       ? `album:${album.artist}/${album.name}`
       : artist
         ? `artist:${artist}`
@@ -187,6 +209,8 @@ export function App() {
           : tab
   const screen = invite ? (
     <AddFriend invite={invite} onDone={finishInvite} />
+  ) : importing ? (
+    <Import />
   ) : album ? (
     <Album album={album} />
   ) : artist ? (
@@ -200,7 +224,7 @@ export function App() {
       {tab === 'stats' && <Stats />}
       {tab === 'gigs' && <Gigs />}
       {tab === 'friends' && <Friends />}
-      {tab === 'settings' && <Settings />}
+      {tab === 'settings' && <Settings onImport={openImport} />}
     </>
   )
 
@@ -222,7 +246,7 @@ export function App() {
             tab={tab}
             onChange={go}
             onBack={
-              invite ? undefined : album ? closeAlbum : artist ? closeArtist : friend ? closeFriend : undefined
+              invite ? undefined : importing ? closeImport : album ? closeAlbum : artist ? closeArtist : friend ? closeFriend : undefined
             }
           />
           <main

@@ -40,8 +40,15 @@ data "aws_iam_policy_document" "stats" {
     condition {
       test     = "StringLike"
       variable = "s3:prefix"
-      values   = ["listens/*", "catalog/*"]
+      values   = ["listens/*", "catalog/*", "uploads/*"]
     }
+  }
+
+  # History uploaded in the app: read, turned into listens, then deleted.
+  statement {
+    sid       = "ImportUploads"
+    actions   = ["s3:GetObject", "s3:DeleteObject"]
+    resources = ["${aws_s3_bucket.data.arn}/uploads/*"]
   }
 
   statement {

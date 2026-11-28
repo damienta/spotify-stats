@@ -1,4 +1,4 @@
-import { ChevronDown, ExternalLink, LogOut, RotateCcw, Trash2 } from 'lucide-react'
+import { ChevronDown, ExternalLink, History, LogOut, RotateCcw, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 
 import BlurText from '@/components/BlurText'
@@ -120,7 +120,7 @@ function Friends() {
   )
 }
 
-export function Settings() {
+export function Settings({ onImport }: { onImport: () => void }) {
   const settings = useSettings()
   const me = useMe()
   return (
@@ -199,6 +199,20 @@ export function Settings() {
               </select>
               <ChevronDown className="pointer-events-none absolute top-1/2 right-4 size-4 -translate-y-1/2 text-muted" />
             </div>
+          </Row>
+        </SpotlightCard>
+      </Section>
+
+      <Section title="Listening history">
+        <SpotlightCard className="p-5">
+          <Row
+            label="Import your history"
+            hint="Add every year from your Spotify export, not only what the app has seen."
+          >
+            <Button variant="glass" onClick={onImport}>
+              <History className="size-4" />
+              Import
+            </Button>
           </Row>
         </SpotlightCard>
       </Section>

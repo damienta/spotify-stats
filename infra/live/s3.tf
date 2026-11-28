@@ -114,3 +114,21 @@ resource "aws_s3_bucket_policy" "data" {
 
   depends_on = [aws_s3_bucket_public_access_block.data]
 }
+
+# The app's upload page posts history files straight to the bucket (a one-time form from
+# POST /me/import), so the bucket has to accept that from the app's own addresses: the
+# hosted site, its preview deployments, and the dev server.
+resource "aws_s3_bucket_cors_configuration" "data" {
+  bucket = aws_s3_bucket.data.id
+
+  cors_rule {
+    allowed_methods = ["POST"]
+    allowed_origins = concat(
+      [for host in var.app_hosts : "https://${host}"],
+      [for host in var.app_hosts : "https://*.${host}"],
+      ["http://localhost:5173"],
+    )
+    allowed_headers = ["*"]
+    max_age_seconds = 3600
+  }
+}
