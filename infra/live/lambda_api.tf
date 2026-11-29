@@ -90,6 +90,21 @@ data "aws_iam_policy_document" "api" {
     ]
   }
 
+  # POST /me/import: the one-time upload form is signed with this role, so it needs to be
+  # allowed to write where the form points (each user's own uploads folder).
+  statement {
+    sid       = "SignHistoryUploads"
+    actions   = ["s3:PutObject"]
+    resources = ["${aws_s3_bucket.data.arn}/uploads/user=*"]
+  }
+
+  # POST /me/import/process: run the stats job now for the user who uploaded.
+  statement {
+    sid       = "StartStats"
+    actions   = ["lambda:InvokeFunction"]
+    resources = [aws_lambda_function.stats.arn]
+  }
+
   statement {
     sid       = "ReadSettings"
     actions   = ["ssm:GetParameters", "ssm:GetParameter"]
@@ -121,11 +136,12 @@ resource "aws_lambda_function" "api" {
 
   environment {
     variables = {
-      USERS_TABLE   = aws_dynamodb_table.users.name
-      STATS_TABLE   = aws_dynamodb_table.stats.name
-      FRIENDS_TABLE = aws_dynamodb_table.friends.name
-      DATA_BUCKET   = aws_s3_bucket.data.bucket
-      APP_HOSTS     = join(",", var.app_hosts)
+      USERS_TABLE    = aws_dynamodb_table.users.name
+      STATS_TABLE    = aws_dynamodb_table.stats.name
+      FRIENDS_TABLE  = aws_dynamodb_table.friends.name
+      DATA_BUCKET    = aws_s3_bucket.data.bucket
+      APP_HOSTS      = join(",", var.app_hosts)
+      STATS_FUNCTION = aws_lambda_function.stats.function_name
     }
   }
 

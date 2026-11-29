@@ -13,6 +13,7 @@ from stats_api.app import (
     get_bucket,
     get_friends,
     get_http,
+    get_lambda,
     get_s3,
     get_settings,
     get_stats_table,
@@ -71,6 +72,7 @@ def client(aws):
 
     PLAYER.clear()
     CALLS.clear()
+    LAMBDA.calls.clear()
     app_module._now_playing_cache.clear()
     app.dependency_overrides = {
         get_settings: lambda: SETTINGS,
@@ -80,6 +82,7 @@ def client(aws):
         get_http: http,
         get_s3: lambda: boto3.client("s3"),
         get_bucket: lambda: "data",
+        get_lambda: lambda: LAMBDA,
     }
     yield TestClient(app, follow_redirects=False)
     app.dependency_overrides = {}
@@ -418,3 +421,36 @@ def test_delete_me_removes_everything_of_that_user(client):
 
 def test_delete_me_needs_a_session(client):
     assert client.delete("/me").status_code == 401
+
+
+class FakeLambda:
+    def __init__(self):
+        self.calls = []
+
+    def invoke(self, **kwargs):
+        self.calls.append(kwargs)
+
+
+LAMBDA = FakeLambda()
+
+
+def test_history_uploads_go_to_your_own_folder_and_start_your_stats(client, monkeypatch):
+    monkeypatch.setenv("STATS_FUNCTION", "stats")
+    form = client.post("/me/import", headers=auth()).json()
+
+    assert form["fields"]["key"].startswith("uploads/user=u1/history-")
+    assert form["fields"]["key"].endswith(".json.gz")
+    assert form["fields"]["Content-Type"] == "application/gzip"
+    # Nothing uploaded yet: nothing to run.
+    assert client.post("/me/import/process", headers=auth()).json() == {"waiting": 0}
+    assert LAMBDA.calls == []
+
+    boto3.client("s3").put_object(Bucket="data", Key=form["fields"]["key"], Body=b"x")
+    assert client.get("/me/import", headers=auth()).json() == {"waiting": 1}
+    response = client.post("/me/import/process", headers=auth())
+
+    assert response.status_code == 202
+    assert LAMBDA.calls[0]["FunctionName"] == "stats"
+    assert json.loads(LAMBDA.calls[0]["Payload"]) == {"user_ids": ["u1"]}
+    assert client.get("/me/import", headers=auth(user_id="u2")).json() == {"waiting": 0}
+    assert client.post("/me/import").status_code == 401

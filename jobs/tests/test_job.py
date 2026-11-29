@@ -1,3 +1,4 @@
+import gzip
 import json
 from datetime import UTC, datetime, timedelta
 
@@ -118,3 +119,47 @@ def test_pages_for_artists_and_albums_that_dropped_out_are_deleted(aws, tmp_path
     assert any(n.startswith("artist#") for n in names)
     assert any(n.startswith("album#") for n in names)
     assert table.get_item(Key={"user_id": "u2", "stat_name": "artist#gone"}).get("Item")
+
+
+def play(ts, track="Song", ms_played=200_000):
+    """One record as the app uploads it: Spotify's fields, minus the ones it drops."""
+    return {
+        "ts": ts,
+        "spotify_track_uri": f"spotify:track:{track.lower()}",
+        "ms_played": ms_played,
+        "master_metadata_track_name": track,
+        "master_metadata_album_artist_name": "Artist",
+        "master_metadata_album_album_name": "Album",
+        "reason_start": "trackdone",
+        "reason_end": "trackdone",
+        "platform": "ios",
+        "shuffle": False,
+        "skipped": False,
+        "offline": False,
+        "offline_timestamp": None,
+        "incognito_mode": False,
+    }
+
+
+def put_upload(name, records):
+    body = gzip.compress(json.dumps(records).encode())
+    boto3.client("s3").put_object(Bucket="data", Key=f"uploads/user=u1/{name}", Body=body)
+
+
+def test_uploaded_history_becomes_listens(aws, tmp_path):
+    records = [play("2020-05-01T10:00:00Z", "Old"), play("2021-06-01T10:00:00Z", "Older")]
+    put_upload("a.json.gz", records)
+    # The same history again: nothing is counted twice.
+    put_upload("b.json.gz", records)
+    put_upload("broken.json.gz", {"not": "a list"})
+
+    result = run(tmp_path)
+
+    assert result.imported == 4
+    assert keys("uploads/") == []
+    assert keys() == [
+        "listens/user=u1/source=export/a.jsonl",
+        "listens/user=u1/source=export/b.jsonl",
+    ]
+    assert stat("totals#all_time")["streams"] == 2
+    assert stat("totals#all_time")["first_played"].startswith("2020-05-01")

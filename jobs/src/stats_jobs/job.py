@@ -12,6 +12,7 @@ artists, so it stays current even when their stats are skipped.
 
 from __future__ import annotations
 
+import gzip
 import json
 import logging
 import tempfile
@@ -25,6 +26,7 @@ import httpx
 from boto3.dynamodb.conditions import Key
 from botocore.config import Config
 
+from stats_ingest.export import parse_records
 from stats_ingest.storage import (
     SSM_PREFIX,
     UsersTable,
@@ -59,6 +61,8 @@ class JobResult:
     skipped: bool = False
     pictured: int = 0
     removed: int = 0
+    # Plays added from history files uploaded in the app.
+    imported: int = 0
 
 
 # Per-artist, per-album and per-song pages: built only for the current top 50s, so the ones
@@ -86,6 +90,49 @@ def remove_old_pages(stats_table: Any, user_id: str, keep: set[str]) -> int:
         for stat_name in old:
             batch.delete_item(Key={"user_id": user_id, "stat_name": stat_name})
     return len(old)
+
+
+def uploads_prefix(user_id: str) -> str:
+    return f"uploads/user={user_id}/"
+
+
+def import_uploads(s3: Any, bucket: str, user_id: str) -> int:
+    """Turn history files uploaded in the app into listens. Returns how many plays came in.
+
+    The browser has already kept only the fields a listen needs (web/src/lib/history.ts) and
+    gzipped them: `uploads/user=<id>/<name>.json.gz`, a JSON array of Spotify's play records.
+    Each becomes `listens/user=<id>/source=export/<name>.jsonl`; plays already stored keep
+    their listen_id, so uploading the same history twice changes nothing. The upload is
+    deleted once read, or if it can't be read.
+    """
+    added = 0
+    kwargs = {"Bucket": bucket, "Prefix": uploads_prefix(user_id)}
+    keys: list[str] = []
+    while True:
+        page = s3.list_objects_v2(**kwargs)
+        keys += [o["Key"] for o in page.get("Contents", []) if o["Key"].endswith(".json.gz")]
+        if not page.get("IsTruncated"):
+            break
+        kwargs["ContinuationToken"] = page["NextContinuationToken"]
+    for key in keys:
+        try:
+            raw = s3.get_object(Bucket=bucket, Key=key)["Body"].read()
+            records = json.loads(gzip.decompress(raw))
+            if not isinstance(records, list):
+                raise ValueError("expected a list of plays")
+            listens = parse_records(records, user_id).listens
+            name = key.rsplit("/", 1)[-1].removesuffix(".json.gz")
+            body = "\n".join(json.dumps(x.to_dict(), ensure_ascii=False) for x in listens)
+            s3.put_object(
+                Bucket=bucket,
+                Key=f"{listens_prefix(user_id)}source=export/{name}.jsonl",
+                Body=body.encode(),
+            )
+            added += len(listens)
+        except Exception:
+            log.exception("couldn't import %s", key)
+        s3.delete_object(Bucket=bucket, Key=key)
+    return added
 
 
 def list_listens(s3: Any, bucket: str, user_id: str) -> list[dict[str, Any]]:
@@ -119,6 +166,7 @@ def run_user(
     force: bool = False,
     catalog: Catalog | None = None,
 ) -> JobResult:
+    imported = import_uploads(s3, bucket, user_id)
     objects = list_listens(s3, bucket, user_id)
     if not objects:
         return JobResult(user_id, 0, 0, skipped=True)
@@ -179,7 +227,14 @@ def run_user(
             "generated_at": now.isoformat(),
         }
     )
-    return JobResult(user_id, len(documents), len(poll_files), pictured=pictured, removed=removed)
+    return JobResult(
+        user_id,
+        len(documents),
+        len(poll_files),
+        pictured=pictured,
+        removed=removed,
+        imported=imported,
+    )
 
 
 # Recent favourites and long-time ones both count for "your artists on tour".

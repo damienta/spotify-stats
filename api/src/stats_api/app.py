@@ -10,6 +10,9 @@ GET /me/stats/{stat}?window=4_weeks      one stat document, e.g. top_tracks, hab
 GET /me/artist?name=<artist>             one of your top artists' pages
 GET /me/album?name=<album>&artist=<a>    one of your top albums' pages
 GET /me/track?name=<song>&artist=<a>     one of your top songs' pages
+POST /me/import                          a one-time link to upload your listening history
+POST /me/import/process                  add what you uploaded to your stats, now
+GET /me/import                           how many uploads are still waiting to be added
 GET /me/now-playing                      the track playing right now, live from Spotify
 GET /me/recent?limit=20                  recently played tracks, live from Spotify
 DELETE /me                               delete the account and every play and stat stored
@@ -142,6 +145,11 @@ def get_bucket() -> str:
     return env("DATA_BUCKET")
 
 
+@lru_cache
+def get_lambda() -> Any:
+    return boto3.client("lambda")
+
+
 def get_http() -> Iterator[httpx.Client]:
     with httpx.Client(timeout=15) as http:
         yield http
@@ -154,6 +162,7 @@ FriendsDep = Annotated[FriendsTable, Depends(get_friends)]
 HttpDep = Annotated[httpx.Client, Depends(get_http)]
 S3Dep = Annotated[Any, Depends(get_s3)]
 BucketDep = Annotated[str, Depends(get_bucket)]
+LambdaDep = Annotated[Any, Depends(get_lambda)]
 
 app = FastAPI(title="spotify-stats")
 
@@ -341,6 +350,61 @@ def get_track(
     if item is None:
         raise HTTPException(404, "only your top songs have a page")
     return _document(item)
+
+
+# History uploads. The browser keeps only what a listen needs from Spotify's export
+# (web/src/lib/history.ts), gzips it and posts it straight to S3 with a one-time form, so the
+# file never passes through this Lambda (whose requests stop at 6 MB). The stats job then
+# turns uploads into listens (stats_jobs.job.import_uploads) and deletes them.
+MAX_UPLOAD_BYTES = 100 * 1024 * 1024
+UPLOAD_TTL_S = 15 * 60
+
+
+def _uploads(user_id: str) -> str:
+    return f"uploads/user={user_id}/"
+
+
+def _waiting(s3: Any, bucket: str, user_id: str) -> int:
+    listing = s3.list_objects_v2(Bucket=bucket, Prefix=_uploads(user_id))
+    return sum(1 for o in listing.get("Contents", []) if o["Key"].endswith(".json.gz"))
+
+
+@app.post("/me/import")
+def start_import(user_id: UserIdDep, s3: S3Dep, bucket: BucketDep) -> dict[str, Any]:
+    """A form for one upload, good for 15 minutes: only to your own uploads folder, only a
+    gzip file, and at most 100 MB."""
+    key = f"{_uploads(user_id)}history-{int(time.time())}-{secrets.token_hex(4)}.json.gz"
+    form = s3.generate_presigned_post(
+        Bucket=bucket,
+        Key=key,
+        Fields={"Content-Type": "application/gzip"},
+        Conditions=[
+            {"Content-Type": "application/gzip"},
+            ["content-length-range", 1, MAX_UPLOAD_BYTES],
+        ],
+        ExpiresIn=UPLOAD_TTL_S,
+    )
+    return {"url": form["url"], "fields": form["fields"]}
+
+
+@app.post("/me/import/process", status_code=202)
+def process_import(
+    user_id: UserIdDep, s3: S3Dep, bucket: BucketDep, lam: LambdaDep
+) -> dict[str, Any]:
+    """Run your stats now rather than at the next hour, if there's something to add."""
+    waiting = _waiting(s3, bucket, user_id)
+    if waiting:
+        lam.invoke(
+            FunctionName=env("STATS_FUNCTION"),
+            InvocationType="Event",
+            Payload=json.dumps({"user_ids": [user_id]}).encode(),
+        )
+    return {"waiting": waiting}
+
+
+@app.get("/me/import")
+def import_status(user_id: UserIdDep, s3: S3Dep, bucket: BucketDep) -> dict[str, Any]:
+    return {"waiting": _waiting(s3, bucket, user_id)}
 
 
 def _document(item: dict[str, Any]) -> dict[str, Any]:
