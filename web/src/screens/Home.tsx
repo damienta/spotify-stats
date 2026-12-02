@@ -179,10 +179,21 @@ function TopArtists({ onSeeAll }: { onSeeAll: () => void }) {
   )
 }
 
-function RecentlyPlayed() {
+function RecentlyPlayed({ onSeeAll }: { onSeeAll: () => void }) {
   const recent = useRecent(10)
   return (
-    <Section title="Recently played" className="h-full">
+    <Section
+      title="Recently played"
+      className="h-full"
+      action={
+        <button
+          onClick={onSeeAll}
+          className="text-sm font-semibold text-muted underline-offset-4 hover:text-white hover:underline"
+        >
+          See all
+        </button>
+      }
+    >
       <SpotlightCard className="flex-1 p-2">
         {recent.isError ? (
           <Problem error={recent.error} onRetry={() => recent.refetch()} />
@@ -214,14 +225,22 @@ function RecentlyPlayed() {
   )
 }
 
-export function Home({ onSeeAll, onGigs }: { onSeeAll: () => void; onGigs: () => void }) {
+export function Home({
+  onSeeAll,
+  onGigs,
+  onRecent,
+}: {
+  onSeeAll: () => void
+  onGigs: () => void
+  onRecent: () => void
+}) {
   return (
     <div className="space-y-8">
       <Header />
       <NowPlayingCard />
       <div className="grid gap-8 lg:grid-cols-2">
         <Today />
-        <RecentlyPlayed />
+        <RecentlyPlayed onSeeAll={onRecent} />
       </div>
       <TopArtists onSeeAll={onSeeAll} />
       <GigsTeaser onOpen={onGigs} />
