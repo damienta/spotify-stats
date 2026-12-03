@@ -364,7 +364,8 @@ export async function demoApi(path: string, send?: { method: string; body?: unkn
     const limit = Number(url.searchParams.get('limit') ?? 20)
     return {
       items: Array.from({ length: limit }, (_, i) => ({
-        played_at: new Date(Date.now() - (i + 1) * 3.4 * 60_000).toISOString(),
+        // About 15 plays a day, so the full list spans a few days.
+        played_at: new Date(Date.now() - (i + 1) * 3.4 * 60_000 - Math.floor(i / 15) * 86_400_000).toISOString(),
         track: track(i + 1),
       })),
     }

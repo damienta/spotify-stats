@@ -26,6 +26,7 @@ const Settings = lazy(() =>
 const Top = lazy(() => import('./screens/Top').then((m) => ({ default: m.Top })))
 const Gigs = lazy(() => import('./screens/Gigs').then((m) => ({ default: m.Gigs })))
 const Artist = lazy(() => import('./screens/Artist').then((m) => ({ default: m.Artist })))
+const Recent = lazy(() => import('./screens/Recent').then((m) => ({ default: m.Recent })))
 const Import = lazy(() => import('./screens/Import').then((m) => ({ default: m.Import })))
 const Album = lazy(() => import('./screens/Album').then((m) => ({ default: m.Album })))
 const Track = lazy(() => import('./screens/Track').then((m) => ({ default: m.Track })))
@@ -37,6 +38,7 @@ const AddFriend = lazy(() =>
 
 const TAB_KEY = 'spotify-stats.tab'
 const IMPORT_PATH = '/import'
+const RECENT_PATH = '/recent'
 // Runs once, before the first render: picks up ?token= after "Log in with Spotify".
 const loginError = finishLogin()
 // Then an invite from /add/<invite>, or one saved before going to log in.
@@ -85,6 +87,8 @@ export function App() {
   const [invite, setInvite] = useState<string | null>(pendingInvite)
   // The history import page, at /import, opened from Settings.
   const [importing, setImporting] = useState(() => window.location.pathname === IMPORT_PATH)
+  // Everything you played lately, at /recent, opened from Home.
+  const [recent, setRecent] = useState(() => window.location.pathname === RECENT_PATH)
   // Where to scroll once the next page shows: the top for a new page, back where you were
   // when going back.
   const scrollTo = useRef(0)
@@ -97,6 +101,7 @@ export function App() {
       setTrack(trackInPath())
       setFriend(friendInPath())
       setImporting(window.location.pathname === IMPORT_PATH)
+      setRecent(window.location.pathname === RECENT_PATH)
     }
     window.addEventListener('popstate', onPop)
     return () => window.removeEventListener('popstate', onPop)
@@ -186,6 +191,20 @@ export function App() {
     }
   }
 
+  const openRecent = () => {
+    push({ recent: true }, RECENT_PATH)
+    setRecent(true)
+    scrollTo.current = 0
+  }
+
+  const closeRecent = () => {
+    if (window.history.state?.recent) window.history.back()
+    else {
+      window.history.replaceState(null, '', '/')
+      setRecent(false)
+    }
+  }
+
   const closeFriend = () => {
     if (window.history.state?.friend) window.history.back()
     else {
@@ -195,13 +214,14 @@ export function App() {
   }
 
   const go = (next: Tab) => {
-    if (artist || album || track || friend || importing) {
+    if (artist || album || track || friend || importing || recent) {
       push(null, '/')
       setArtist(null)
       setAlbum(null)
       setTrack(null)
       setFriend(null)
       setImporting(false)
+      setRecent(false)
     }
     setTab(next)
     scrollTo.current = 0
@@ -232,7 +252,9 @@ export function App() {
         ? `artist:${artist}`
         : friend
           ? `friend:${friend}`
-          : tab
+          : recent
+            ? 'recent'
+            : tab
   const screen = invite ? (
     <AddFriend invite={invite} onDone={finishInvite} />
   ) : importing ? (
@@ -245,9 +267,11 @@ export function App() {
     <Artist name={artist} />
   ) : friend ? (
     <Friend userId={friend} onBack={closeFriend} />
+  ) : recent ? (
+    <Recent />
   ) : (
     <>
-      {tab === 'home' && <Home onSeeAll={() => go('top')} onGigs={() => go('gigs')} />}
+      {tab === 'home' && <Home onSeeAll={() => go('top')} onGigs={() => go('gigs')} onRecent={openRecent} />}
       {tab === 'top' && <Top />}
       {tab === 'stats' && <Stats />}
       {tab === 'gigs' && <Gigs />}
@@ -275,7 +299,7 @@ export function App() {
             tab={tab}
             onChange={go}
             onBack={
-              invite ? undefined : importing ? closeImport : track ? closeTrack : album ? closeAlbum : artist ? closeArtist : friend ? closeFriend : undefined
+              invite ? undefined : importing ? closeImport : track ? closeTrack : album ? closeAlbum : artist ? closeArtist : friend ? closeFriend : recent ? closeRecent : undefined
             }
           />
           <main
