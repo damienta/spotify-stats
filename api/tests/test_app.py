@@ -236,7 +236,7 @@ def test_song_pages_need_the_song_and_its_artist(client):
     put_stat(track_stat_name("Roads", "Jack Wolf"), {"name": "Roads", "minutes": 9})
 
     for name, artist in (("Roads", "Jack Wolf"), ("roads", "JACK WOLF")):
-        response = client.get("/me/track", params={"name": name, "artist": artist}, headers=auth())
+        response = client.get("/me/song", params={"name": name, "artist": artist}, headers=auth())
         assert response.json()["data"] == {"name": "Roads", "minutes": 9}
     other = client.get("/me/track", params={"name": "Roads", "artist": "Nobody"}, headers=auth())
     assert other.status_code == 404
