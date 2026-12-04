@@ -70,7 +70,7 @@ export function useTrack(name: string, artist: string) {
     queryKey: ['stat', 'track', artist.toLowerCase(), name.toLowerCase()],
     queryFn: () =>
       api<StatDocument<TrackPage>>(
-        `/me/track?name=${encodeURIComponent(name)}&artist=${encodeURIComponent(artist)}`,
+        `/me/song?name=${encodeURIComponent(name)}&artist=${encodeURIComponent(artist)}`,
       ),
     retry,
     staleTime: 5 * 60_000,

@@ -371,7 +371,7 @@ export async function demoApi(path: string, send?: { method: string; body?: unkn
     }
   }
   if (url.pathname === '/me/artist') return { stat_name: 'artist', generated_at: new Date().toISOString(), data: artist(url.searchParams.get('name') ?? '') }
-  if (url.pathname === '/me/track') return { stat_name: 'track', generated_at: new Date().toISOString(), data: trackPage(url.searchParams.get('name') ?? '', url.searchParams.get('artist') ?? '') }
+  if (url.pathname === '/me/song') return { stat_name: 'track', generated_at: new Date().toISOString(), data: trackPage(url.searchParams.get('name') ?? '', url.searchParams.get('artist') ?? '') }
   if (url.pathname === '/me/album') return { stat_name: 'album', generated_at: new Date().toISOString(), data: album(url.searchParams.get('name') ?? '', url.searchParams.get('artist') ?? '') }
   const stat = url.pathname.replace('/me/stats/', '')
   const window = url.searchParams.get('window') ?? ''
