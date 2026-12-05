@@ -9,7 +9,7 @@ GET /me/stats                            the stat names available
 GET /me/stats/{stat}?window=4_weeks      one stat document, e.g. top_tracks, habits, wrapped
 GET /me/artist?name=<artist>             one of your top artists' pages
 GET /me/album?name=<album>&artist=<a>    one of your top albums' pages
-GET /me/track?name=<song>&artist=<a>     one of your top songs' pages
+GET /me/song?name=<song>&artist=<a>      one of your top songs' pages (also /me/track)
 POST /me/import                          a one-time link to upload your listening history
 POST /me/import/process                  add what you uploaded to your stats, now
 GET /me/import                           how many uploads are still waiting to be added
@@ -338,6 +338,10 @@ def get_album(
     return _document(item)
 
 
+# /me/song, not /me/track: ad and tracker blockers (Brave Shields, uBlock's privacy lists)
+# drop requests to ".../track?..." before they leave the browser. /me/track stays for
+# copies of the web app still open from before.
+@app.get("/me/song")
 @app.get("/me/track")
 def get_track(
     user_id: UserIdDep,
