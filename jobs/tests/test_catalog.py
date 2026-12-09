@@ -57,6 +57,25 @@ def test_tracks_albums_and_artists_get_pictures_and_links():
     }
 
 
+def test_artist_names_match_whatever_the_case():
+    catalog = Catalog(FakeSpotify())
+
+    assert catalog.describe("artist", "t1", "WESTON estate")["image"] == "https://i.scdn.co/320"
+
+
+def test_a_track_without_a_cover_shows_its_lead_artist():
+    bare = {**TRACK, "album": {**TRACK["album"], "images": []}, "artists": TRACK["artists"][1:]}
+    spotify = FakeSpotify()
+    catalog = Catalog(lambda path: bare if path.startswith("/tracks/") else spotify(path))
+
+    assert catalog.describe("track", "t1", None)["image"] == "https://i.scdn.co/320"
+    assert catalog.describe("album", "t1", None)["image"] == "https://i.scdn.co/320"
+    # A track with its own cover doesn't look the artist up.
+    plain = FakeSpotify()
+    Catalog(plain).describe("track", "t1", None)
+    assert plain.calls == ["/tracks/t1"]
+
+
 def test_each_item_is_looked_up_once():
     spotify = FakeSpotify()
     catalog = Catalog(spotify)
