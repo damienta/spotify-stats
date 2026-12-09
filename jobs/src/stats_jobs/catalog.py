@@ -209,13 +209,21 @@ class Catalog:
         track = self.track(track_id) if track_id else None
         if not track:
             return {}
-        if kind == "track":
-            return {"image": track["image"], "url": track["url"]}
-        if kind == "album":
-            return {"image": track["image"], "url": track["album_url"]}
-        match = next((a for a in track["artists"] if a["name"] == name), None)
-        artist = self.artist(match["id"]) if match else None
-        return {"image": artist["image"], "url": artist["url"]} if artist else {}
+        if kind == "artist":
+            # Ignoring case: your history can say "Omah Lay" where Spotify now says "OMAH LAY".
+            wanted = (name or "").casefold()
+            match = next((a for a in track["artists"] if a["name"].casefold() == wanted), None)
+            artist = self.artist(match["id"]) if match else None
+            return {"image": artist["image"], "url": artist["url"]} if artist else {}
+        url = track["url"] if kind == "track" else track["album_url"]
+        # A few releases have no cover on Spotify; the lead artist's photo beats a blank tile.
+        image = track["image"] or self._lead_artist_image(track)
+        return {"image": image, "url": url}
+
+    def _lead_artist_image(self, track: dict[str, Any]) -> str | None:
+        lead = track["artists"][0] if track["artists"] else None
+        artist = self.artist(lead["id"]) if lead else None
+        return artist["image"] if artist else None
 
 
 # Lists that get pictures: stat name -> (kind, the field holding the name).
