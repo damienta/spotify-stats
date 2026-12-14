@@ -6,12 +6,14 @@ import { StatusBar } from 'expo-status-bar'
 import { useEffect } from 'react'
 
 import { restoreSession, useSession } from '@/lib/session'
+import { restoreSettings } from '@/lib/settings'
 import { colors } from '@/theme'
 
 // Keep the splash screen up until we know whether someone is logged in, so the login screen
 // doesn't flash before Home.
 SplashScreen.preventAutoHideAsync()
 restoreSession()
+restoreSettings()
 
 const queryClient = new QueryClient()
 
@@ -46,6 +48,7 @@ export default function RootLayout() {
           </Stack.Protected>
           <Stack.Protected guard={inside}>
             <Stack.Screen name="(tabs)" />
+            <Stack.Screen name="friend/[id]" />
           </Stack.Protected>
         </Stack>
       </ThemeProvider>

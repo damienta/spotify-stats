@@ -10,6 +10,7 @@ import { ago, count, greeting, listened, timeTile } from '@/lib/format'
 import { fillPeriod } from '@/lib/periods'
 import { useMe, useRecent, useStat } from '@/lib/queries'
 import type { Period, TopRow, Totals } from '@/lib/types'
+import { useSettings } from '@/lib/settings'
 import { colors, space } from '@/theme'
 
 const open = (url?: string | null) => (url ? () => Linking.openURL(url) : undefined)
@@ -35,6 +36,7 @@ function Metric({ label, value }: { label: string; value: string }) {
 
 /** Today's top artist or track, with its picture. Opens in Spotify. */
 function TodayTop({ label, row, round }: { label: string; row?: TopRow; round?: boolean }) {
+  const unit = useSettings().time
   return (
     <Card style={styles.todayTop}>
       <Pressable onPress={open(row?.url)} disabled={!row?.url} style={styles.rowLine}>
@@ -46,7 +48,7 @@ function TodayTop({ label, row, round }: { label: string; row?: TopRow; round?: 
           </Text>
           {row && (
             <Text style={styles.small} numberOfLines={1}>
-              {listened(row.hours * 60)}
+              {listened(row.hours * 60, unit)}
               {row.artist_name && ` · ${row.artist_name}`}
             </Text>
           )}
@@ -62,7 +64,7 @@ function Today() {
   const artists = useStat<TopRow[]>('top_artists', 'today')
   const tracks = useStat<TopRow[]>('top_tracks', 'today')
   const t = totals.data
-  const time = timeTile(t ? t.hours * 60 : 0)
+  const time = timeTile(t ? t.hours * 60 : 0, useSettings().time)
   return (
     <Section title="Today">
       <View style={styles.grid}>
@@ -124,6 +126,7 @@ function RecentlyPlayed() {
 
 function TopArtists() {
   const top = useStat<TopRow[]>('top_artists', '4_weeks')
+  const unit = useSettings().time
   return (
     <Section title="Your top artists recently">
       {top.isError ? (
@@ -142,7 +145,7 @@ function TopArtists() {
                   <Text style={[styles.strong, styles.center]} numberOfLines={1}>
                     {a.name}
                   </Text>
-                  <Text style={[styles.small, styles.center]}>{listened(a.hours * 60)}</Text>
+                  <Text style={[styles.small, styles.center]}>{listened(a.hours * 60, unit)}</Text>
                 </Pressable>
               ))
             : Array.from({ length: 4 }, (_, i) => <Skeleton key={i} height={104} width={104} round />)}

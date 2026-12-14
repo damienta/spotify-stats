@@ -56,7 +56,11 @@ where they matter.
    Expo Go, token in the keychain, Settings with log out / leave demo. `Stack.Protected` guards
    swap Login and the tabs when the session changes, so no screen navigates by hand. A 401 from
    the API logs out.
-3. **Top and Stats**: top 10, 50 and 100 for each window; day, week, month and year charts, the
-   listening clock.
-4. **Friends, artist pages, Settings**: Friends tab, friend page, invites through the share
-   sheet, artist pages, minutes or hours, contrast.
+3. **Top and Stats** (built): Top in layout T1 (like the web: #1 card, 10 → 50 → 100); Stats with
+   day, week, month and year charts, the listening clock (tap an hour), streaks, pull to refresh.
+4. **Friends and Settings** (built): Friends tab, friend page with the taste ring, invites through
+   the share sheet (links open the website), minutes or hours saved on the phone, sharing, reset
+   link, delete my data. Text size and reduced motion follow the phone's own settings. Import
+   and Gigs open the website.
+5. **Still to do**: artist, album and song pages (rows open in Spotify until then), Gigs,
+   importing history on the phone, contrast.

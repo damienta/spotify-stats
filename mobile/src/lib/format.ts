@@ -1,6 +1,6 @@
 // The web app's formatting, unchanged, so numbers read the same on both.
 
-import { getSettings } from './settings'
+import type { TimeUnit } from './settings'
 
 export function duration(minutes: number): string {
   const total = Math.round(minutes)
@@ -15,20 +15,23 @@ export function minutes(m: number): string {
   return `${count(m)} ${Math.round(m) === 1 ? 'minute' : 'minutes'}`
 }
 
+// The unit is passed in (from useSettings in the component) rather than read here, so the
+// React Compiler sees it as an input and redraws when it changes in Settings.
+
 /** Time listened in the unit chosen in Settings: "1,766 minutes" or "29h 26m". */
-export function listened(m: number): string {
-  return getSettings().time === 'hours' ? duration(m) : minutes(m)
+export function listened(m: number, unit: TimeUnit): string {
+  return unit === 'hours' ? duration(m) : minutes(m)
 }
 
 /** The same time in the other unit, for brackets, or null when it would say nothing new. */
-export function listenedOther(m: number): string | null {
+export function listenedOther(m: number, unit: TimeUnit): string | null {
   if (m < 60) return null
-  return getSettings().time === 'hours' ? minutes(m) : duration(m)
+  return unit === 'hours' ? minutes(m) : duration(m)
 }
 
 /** A tile's label and value for time listened: "Minutes" and "342", or "Time" and "5h 42m". */
-export function timeTile(m: number): { label: string; value: string } {
-  return getSettings().time === 'hours'
+export function timeTile(m: number, unit: TimeUnit): { label: string; value: string } {
+  return unit === 'hours'
     ? { label: 'Time', value: duration(m) }
     : { label: 'Minutes', value: count(m) }
 }

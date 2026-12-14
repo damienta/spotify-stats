@@ -42,3 +42,9 @@ export async function api<T>(path: string, send?: Send): Promise<T> {
   // 204 No Content (removing a friend) has no body to read.
   return (response.status === 204 ? undefined : response.json()) as Promise<T>
 }
+
+/** "Delete my data": removes the account, plays, stats and friendships, then logs out. */
+export async function deleteAccount() {
+  await api<void>('/me', { method: 'DELETE' })
+  await logout()
+}
