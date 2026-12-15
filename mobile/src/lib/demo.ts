@@ -266,6 +266,8 @@ export async function demoApi(path: string, send?: { method: string; body?: unkn
   if (url.pathname === '/me') {
     const body = send?.body as { share_with_friends?: boolean } | undefined
     if (method === 'PATCH') demoState.share = body?.share_with_friends ?? demoState.share
+    // Nothing real to delete: api.deleteAccount then leaves the demo.
+    if (method === 'DELETE') return undefined
     return { user_id: 'demo', display_name: 'Demo listener', share_with_friends: demoState.share }
   }
   if (url.pathname.startsWith('/friends')) return friends(url.pathname, method, (send?.body ?? {}) as { invite?: string })

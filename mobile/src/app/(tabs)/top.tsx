@@ -10,6 +10,7 @@ import { Problem, Skeleton } from '@/components/states'
 import { count, listened, listenedOther, minutes } from '@/lib/format'
 import { useStat } from '@/lib/queries'
 import type { TopRow } from '@/lib/types'
+import { useSettings } from '@/lib/settings'
 import { colors, space } from '@/theme'
 
 // Layout T1: the web app's Top screen (web/src/screens/Top.tsx) on a phone.
@@ -37,7 +38,8 @@ const STEPS = [10, 50, 100]
 const open = (url?: string | null) => (url ? () => Linking.openURL(url) : undefined)
 
 function Leader({ row, kind }: { row: TopRow; kind: Kind }) {
-  const other = listenedOther(row.hours * 60)
+  const unit = useSettings().time
+  const other = listenedOther(row.hours * 60, unit)
   return (
     <Card style={styles.flush}>
       <Pressable onPress={open(row.url)} disabled={!row.url} style={styles.leader}>
@@ -53,7 +55,7 @@ function Leader({ row, kind }: { row: TopRow; kind: Kind }) {
             </Text>
           )}
           <Text style={styles.leaderTime}>
-            {listened(row.hours * 60)}
+            {listened(row.hours * 60, unit)}
             {other && <Text style={styles.small}> ({other})</Text>}
           </Text>
           <Text style={styles.small}>{count(row.streams)} streams</Text>
