@@ -22,6 +22,13 @@ GET /friends/invite                      my invite token (the app makes it into 
 POST /friends/invite/reset               a new token; every old link stops working
 POST /friends/invite/preview {invite}    who a link is from, so the app can ask "Add Alice?"
 POST /friends {invite}                   accept a link: friends both ways
+GET /friends/code                        my friend code, e.g. ABCD-2345
+POST /friends/code/reset                 a new code; the old one stops working
+POST /friends/code/preview {code}        whose code it is, so the app can ask "Add Alice?"
+POST /friends/requests {code}            ask them to be friends (friends at once if they asked you)
+GET /friends/requests                    requests waiting for me, and ones I've sent
+POST /friends/requests/{id}/accept       accept their request: friends both ways
+DELETE /friends/requests/{id}            decline theirs, or cancel mine
 DELETE /friends/{id}                     remove a friend, both ways
 GET /friends/{id}/summary                a friend's top 10s, minutes this week, streak
 GET /friends/{id}/compare                taste match %, artists you both love, theirs new to you
@@ -53,13 +60,18 @@ from pydantic import BaseModel, Field
 from stats_api.friends import (
     INVITE_TTL_S,
     MAX_FRIENDS,
+    MAX_PENDING,
     SHOWN,
     AlreadyFriends,
+    AlreadyRequested,
     FriendsTable,
+    NoRequest,
     NotFriends,
     both_love,
     new_to_you,
+    normalise_code,
     public_row,
+    show_code,
     taste_match,
 )
 from stats_api.sessions import SESSION_TTL_S, STATE_TTL_S, InvalidToken, sign, verify
@@ -630,6 +642,120 @@ def accept_invite(
     except AlreadyFriends:
         raise HTTPException(409, "you're already friends") from None
     return {"user_id": inviter.user_id, "display_name": inviter.display_name, "since": since}
+
+
+# Friend codes and requests. A code is a name, not a key: anyone it's passed to can send a
+# request, and only the owner accepting it makes friends.
+
+
+class Code(BaseModel):
+    code: str = Field(min_length=1, max_length=40)
+
+
+def _code_owner(friends: FriendsTable, users: UsersTable, raw: str) -> User:
+    """Whose code this is. Mistyped, reset and deleted accounts' codes all give the same 404."""
+    code = normalise_code(raw)
+    owner = friends.code_owner(code) if code else None
+    them = users.get(owner) if owner else None
+    if them is None:
+        raise HTTPException(404, "no one has that code")
+    return them
+
+
+@app.get("/friends/code")
+def get_code(user_id: UserIdDep, friends: FriendsDep) -> dict[str, str]:
+    return {"code": show_code(friends.code_of(user_id))}
+
+
+@app.post("/friends/code/reset")
+def reset_code(user_id: UserIdDep, friends: FriendsDep) -> dict[str, str]:
+    return {"code": show_code(friends.code_of(user_id, reset=True))}
+
+
+@app.post("/friends/code/preview")
+def preview_code(
+    user_id: UserIdDep, users: UsersDep, friends: FriendsDep, body: Code
+) -> dict[str, Any]:
+    them = _code_owner(friends, users, body.code)
+    return {
+        "user_id": them.user_id,
+        "display_name": them.display_name,
+        "is_you": them.user_id == user_id,
+        "already_friends": friends.get(user_id, them.user_id) is not None,
+        "requested": friends.has_request(user_id, them.user_id),
+        "requested_you": friends.has_request(them.user_id, user_id),
+    }
+
+
+def _check_room(friends: FriendsTable, a: str, b: str) -> None:
+    if max(friends.count(a), friends.count(b)) >= MAX_FRIENDS:
+        raise HTTPException(422, f"friends are limited to {MAX_FRIENDS} each")
+
+
+@app.post("/friends/requests", status_code=201)
+def send_request(
+    user_id: UserIdDep, users: UsersDep, friends: FriendsDep, body: Code
+) -> dict[str, Any]:
+    """Ask the code's owner to be friends. If they've already asked you, you're friends now."""
+    them = _code_owner(friends, users, body.code)
+    if them.user_id == user_id:
+        raise HTTPException(400, "that's your own code")
+    if friends.get(user_id, them.user_id) is not None:
+        raise HTTPException(409, "you're already friends")
+    result = {"user_id": them.user_id, "display_name": them.display_name}
+    if friends.has_request(them.user_id, user_id):
+        _check_room(friends, user_id, them.user_id)
+        try:
+            since = friends.accept(them.user_id, user_id)
+        except NoRequest:
+            raise HTTPException(409, "you're already friends") from None
+        return {**result, "status": "friends", "since": since}
+    if len(friends.requests_in(them.user_id)) >= MAX_PENDING:
+        raise HTTPException(422, "they have too many requests waiting; try again later")
+    try:
+        sent = friends.request(user_id, them.user_id)
+    except AlreadyRequested:
+        raise HTTPException(409, "you've already asked them") from None
+    return {**result, "status": "sent", "sent": sent}
+
+
+@app.get("/friends/requests")
+def list_requests(user_id: UserIdDep, users: UsersDep, friends: FriendsDep) -> dict[str, Any]:
+    incoming = friends.requests_in(user_id)
+    outgoing = friends.requests_out(user_id)
+    people = users.get_many([i for i, _ in incoming] + [i for i, _ in outgoing])
+
+    def rows(pending: list[tuple[str, str]]) -> list[dict[str, str]]:
+        # Someone mid-deletion has no user any more: leave them out.
+        return [
+            {"user_id": i, "display_name": people[i].display_name, "sent": sent}
+            for i, sent in sorted(pending, key=lambda p: p[1], reverse=True)
+            if i in people
+        ]
+
+    return {"incoming": rows(incoming), "outgoing": rows(outgoing)}
+
+
+@app.post("/friends/requests/{sender_id}/accept", status_code=201)
+def accept_request(
+    user_id: UserIdDep, users: UsersDep, friends: FriendsDep, sender_id: str
+) -> dict[str, Any]:
+    them = users.get(sender_id)
+    if them is None or not friends.has_request(sender_id, user_id):
+        raise HTTPException(404, "not found")
+    _check_room(friends, user_id, sender_id)
+    try:
+        since = friends.accept(sender_id, user_id)
+    except NoRequest:
+        raise HTTPException(404, "not found") from None
+    return {"user_id": them.user_id, "display_name": them.display_name, "since": since}
+
+
+@app.delete("/friends/requests/{other_id}", status_code=204)
+def drop_request(user_id: UserIdDep, friends: FriendsDep, other_id: str) -> None:
+    """Decline their request to you, or cancel yours to them."""
+    if not (friends.drop_request(other_id, user_id) or friends.drop_request(user_id, other_id)):
+        raise HTTPException(404, "not found")
 
 
 @app.get("/friends")

@@ -1,37 +1,45 @@
-import { Check, ChevronRight, Copy, Share2, UserPlus } from 'lucide-react'
-import { useState } from 'react'
+import { Check, ChevronRight, Copy, QrCode as QrCodeIcon, ScanLine, Search, UserPlus } from 'lucide-react'
+import { useCallback, useState } from 'react'
 
 import { Artwork } from '@/components/Artwork'
+import { QrCode, Scanner } from '@/components/FriendCode'
 import BlurText from '@/components/BlurText'
 import { Minutes } from '@/components/Minutes'
 import { Section } from '@/components/Section'
 import SpotlightCard from '@/components/SpotlightCard'
 import { Problem, Skeleton } from '@/components/States'
 import { Button } from '@/components/ui/button'
-import { inviteLink, useOpenFriend } from '@/lib/friends'
-import { useFriends, useInvite, useLeaderboard, useMe } from '@/lib/queries'
+import { ApiError } from '@/lib/api'
+import { useOpenFriend } from '@/lib/friends'
+import {
+  useAcceptRequest,
+  useCodePreview,
+  useDropRequest,
+  useFriendCode,
+  useFriends,
+  useLeaderboard,
+  useMe,
+  useRequests,
+  useSendRequest,
+} from '@/lib/queries'
 import type { Friend, LeaderRow } from '@/lib/types'
 import { cn } from '@/lib/utils'
 
-/** Your invite link, to copy or (on phones) share. Having the link is the approval. */
-function InviteCard({ first }: { first: boolean }) {
-  const invite = useInvite()
+/** Your friend code, big enough to read out, with a QR code for someone next to you. */
+function CodeCard({ first }: { first: boolean }) {
+  const code = useFriendCode()
   const [copied, setCopied] = useState(false)
-  const link = invite.data ? inviteLink(invite.data) : null
-  const canShare = typeof navigator !== 'undefined' && 'share' in navigator
+  const [qr, setQr] = useState(false)
 
   const copy = async () => {
-    if (!link) return
+    if (!code.data) return
     try {
-      await navigator.clipboard.writeText(link)
+      await navigator.clipboard.writeText(code.data)
       setCopied(true)
       setTimeout(() => setCopied(false), 2000)
     } catch {
-      // No clipboard access: the link is on screen to copy by hand.
+      // No clipboard access: the code is on screen to copy by hand.
     }
-  }
-  const share = () => {
-    if (link) navigator.share({ title: 'Be my friend on Stats', url: link }).catch(() => {})
   }
 
   return (
@@ -41,48 +49,196 @@ function InviteCard({ first }: { first: boolean }) {
           <UserPlus className="size-5" />
         </span>
         <div>
-          <p className="font-bold">{first ? 'Add your first friend' : 'Invite a friend'}</p>
+          <p className="font-bold">{first ? 'Add your first friend' : 'Your friend code'}</p>
           <p className="text-sm text-muted">
-            Send them your link. When they open it and tap Add, you're friends: you'll see each
-            other's top 10s and this week's minutes, and how your tastes compare.
+            Friends type it in, or scan it, to send you a request. You choose who to accept, then
+            you see each other's top 10s, this week's minutes and how your tastes compare.
           </p>
         </div>
       </div>
-      {invite.isError ? (
-        <Problem error={invite.error} onRetry={() => invite.refetch()} />
+      {code.isError ? (
+        <Problem error={code.error} onRetry={() => code.refetch()} />
       ) : (
-        <div className="flex flex-col gap-2 sm:flex-row">
-          <input
-            readOnly
-            aria-label="Your invite link"
-            value={link ?? 'Making your link…'}
-            onFocus={(e) => e.target.select()}
-            className="glass h-10 min-w-0 flex-1 rounded-full px-4 text-sm text-muted outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
-          />
-          <div className="flex gap-2">
-            <Button onClick={copy} disabled={!link} className="flex-1 sm:flex-none">
-              {copied ? <Check className="size-4" /> : <Copy className="size-4" />}
-              {copied ? 'Copied' : 'Copy link'}
-            </Button>
-            {canShare && (
-              <Button
-                variant="glass"
-                onClick={share}
-                disabled={!link}
-                className="flex-1 sm:flex-none"
-              >
-                <Share2 className="size-4" />
-                Share
-              </Button>
-            )}
-          </div>
+        <div className="flex flex-wrap items-center gap-3">
+          <p
+            className="glass rounded-2xl px-5 py-2 font-mono text-2xl font-extrabold tracking-widest tabular"
+            aria-label={code.data ? `Your friend code: ${code.data.split('').join(' ')}` : undefined}
+          >
+            {code.data ?? '····-····'}
+          </p>
+          <Button onClick={copy} disabled={!code.data}>
+            {copied ? <Check className="size-4" /> : <Copy className="size-4" />}
+            {copied ? 'Copied' : 'Copy'}
+          </Button>
+          <Button variant="glass" onClick={() => setQr(!qr)} disabled={!code.data} aria-expanded={qr}>
+            <QrCodeIcon className="size-4" />
+            {qr ? 'Hide QR code' : 'Show QR code'}
+          </Button>
+        </div>
+      )}
+      {qr && code.data && (
+        <div className="flex justify-center sm:justify-start">
+          <QrCode code={code.data} />
         </div>
       )}
       <p className="text-xs text-faint">
-        Links last 14 days. Anyone with yours can add you, so reset it in Settings if it ends up
-        somewhere public.
+        A code only lets someone ask. If it ends up somewhere public, get a new one in Settings.
       </p>
     </SpotlightCard>
+  )
+}
+
+/** Type or scan a friend's code, see whose it is, then send them a request. */
+function AddCard() {
+  const [typed, setTyped] = useState('')
+  const [scanning, setScanning] = useState(false)
+  const preview = useCodePreview()
+  const send = useSendRequest()
+  const accept = useAcceptRequest()
+
+  const find = (code: string) => {
+    send.reset()
+    accept.reset()
+    if (code.trim()) preview.mutate(code.trim())
+  }
+  const scanned = useCallback(
+    (code: string) => {
+      setScanning(false)
+      setTyped(code)
+      send.reset()
+      preview.mutate(code)
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [],
+  )
+  const who = preview.data
+  const notFound = preview.error instanceof ApiError && preview.error.status === 404
+
+  return (
+    <SpotlightCard className="space-y-4 p-5">
+      <p className="font-bold">Add a friend</p>
+      {scanning ? (
+        <Scanner onCode={scanned} onClose={() => setScanning(false)} />
+      ) : (
+        <form
+          className="flex flex-col gap-2 sm:flex-row"
+          onSubmit={(e) => {
+            e.preventDefault()
+            find(typed)
+          }}
+        >
+          <input
+            value={typed}
+            onChange={(e) => {
+              setTyped(e.target.value)
+              preview.reset()
+            }}
+            placeholder="ABCD-2345"
+            aria-label="Your friend's code"
+            autoCapitalize="characters"
+            autoComplete="off"
+            spellCheck={false}
+            maxLength={20}
+            className="glass h-10 min-w-0 flex-1 rounded-full px-4 font-mono text-sm tracking-widest uppercase outline-none placeholder:text-faint focus-visible:ring-2 focus-visible:ring-accent/60"
+          />
+          <div className="flex gap-2">
+            <Button type="submit" disabled={!typed.trim() || preview.isPending} className="flex-1 sm:flex-none">
+              <Search className="size-4" />
+              {preview.isPending ? 'Finding…' : 'Find'}
+            </Button>
+            <Button type="button" variant="glass" onClick={() => setScanning(true)} className="flex-1 sm:flex-none">
+              <ScanLine className="size-4" />
+              Scan
+            </Button>
+          </div>
+        </form>
+      )}
+
+      <div aria-live="polite">
+        {notFound && (
+          <p className="text-sm text-muted">No one has that code. Check it with your friend.</p>
+        )}
+        {preview.isError && !notFound && (
+          <Problem error={preview.error} onRetry={() => find(typed)} />
+        )}
+        {who && !scanning && (
+          <div className="glass flex flex-wrap items-center gap-3 rounded-2xl p-3">
+            <Artwork name={who.display_name} round className="size-11 text-sm" />
+            <p className="min-w-0 flex-1 truncate font-semibold">
+              {who.is_you ? 'That’s your own code' : who.display_name}
+            </p>
+            {who.is_you ? null : who.already_friends || accept.isSuccess ? (
+              <p className="text-sm font-semibold text-accent">You’re friends</p>
+            ) : who.requested_you ? (
+              <Button onClick={() => accept.mutate(who.user_id)} disabled={accept.isPending}>
+                <Check className="size-4" />
+                Accept their request
+              </Button>
+            ) : who.requested || send.isSuccess ? (
+              <p className="text-sm font-semibold text-accent">Request sent</p>
+            ) : (
+              <Button onClick={() => send.mutate(typed)} disabled={send.isPending}>
+                <UserPlus className="size-4" />
+                {send.isPending ? 'Sending…' : 'Send request'}
+              </Button>
+            )}
+          </div>
+        )}
+        {send.isError && <Problem error={send.error} onRetry={() => send.mutate(typed)} />}
+      </div>
+    </SpotlightCard>
+  )
+}
+
+/** Requests waiting for you (accept or decline), and the ones you've sent (cancel). */
+function RequestsSection() {
+  const requests = useRequests()
+  const accept = useAcceptRequest()
+  const drop = useDropRequest()
+  const incoming = requests.data?.incoming ?? []
+  const outgoing = requests.data?.outgoing ?? []
+  if (!incoming.length && !outgoing.length) return null
+  const busy = accept.isPending || drop.isPending
+  return (
+    <Section title={incoming.length ? `Requests (${incoming.length})` : 'Requests'}>
+      <SpotlightCard className="p-2">
+        <ul>
+          {incoming.map((r) => (
+            <li key={r.user_id} className="flex flex-wrap items-center gap-3 rounded-xl p-2">
+              <Artwork name={r.display_name} round className="size-10 text-xs" />
+              <span className="min-w-0 flex-1">
+                <span className="block truncate font-semibold">{r.display_name}</span>
+                <span className="block text-xs text-muted">Wants to be friends</span>
+              </span>
+              <Button onClick={() => accept.mutate(r.user_id)} disabled={busy}>
+                <Check className="size-4" />
+                Accept
+              </Button>
+              <Button variant="glass" onClick={() => drop.mutate(r.user_id)} disabled={busy}>
+                Decline
+              </Button>
+            </li>
+          ))}
+          {outgoing.map((r) => (
+            <li key={r.user_id} className="flex items-center gap-3 rounded-xl p-2 opacity-80">
+              <Artwork name={r.display_name} round className="size-10 text-xs" />
+              <span className="min-w-0 flex-1">
+                <span className="block truncate font-semibold">{r.display_name}</span>
+                <span className="block text-xs text-muted">Waiting for them to accept</span>
+              </span>
+              <Button variant="glass" onClick={() => drop.mutate(r.user_id)} disabled={busy}>
+                Cancel
+              </Button>
+            </li>
+          ))}
+        </ul>
+        {(accept.isError || drop.isError) && (
+          <p className="px-2 pb-2 text-xs text-red-400">
+            That didn’t work. Refresh and try again.
+          </p>
+        )}
+      </SpotlightCard>
+    </Section>
   )
 }
 
@@ -196,7 +352,11 @@ export function Friends() {
       <h1 className="text-3xl font-extrabold tracking-tight sm:text-4xl">
         <BlurText text="Friends" delay={0} />
       </h1>
-      <InviteCard first={none} />
+      <div className="grid gap-4 lg:grid-cols-2">
+        <CodeCard first={none} />
+        <AddCard />
+      </div>
+      <RequestsSection />
       {friends.isError ? (
         <Problem error={friends.error} onRetry={() => friends.refetch()} />
       ) : !friends.data ? (

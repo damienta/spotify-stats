@@ -8,7 +8,9 @@ import type {
   Compare,
   Friend,
   FriendSummary,
+  CodePreview,
   InvitePreview,
+  Requests,
   LeaderRow,
   Me,
   NowPlaying,
@@ -144,6 +146,76 @@ export function useInvitePreview(invite: string | null) {
       api<InvitePreview>('/friends/invite/preview', { method: 'POST', body: { invite } }),
     enabled: invite !== null,
     retry,
+  })
+}
+
+// Friend codes and requests. Codes go in POST bodies, never URLs, like invite tokens did.
+
+export function useFriendCode() {
+  return useQuery({
+    queryKey: ['friends', 'code'],
+    queryFn: () => api<{ code: string }>('/friends/code').then((r) => r.code),
+    retry,
+    staleTime: Infinity,
+  })
+}
+
+export function useResetCode() {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: () => api<{ code: string }>('/friends/code/reset', { method: 'POST' }),
+    onSuccess: (r) => client.setQueryData(['friends', 'code'], r.code),
+  })
+}
+
+export function useCodePreview() {
+  return useMutation({
+    mutationFn: (code: string) =>
+      api<CodePreview>('/friends/code/preview', { method: 'POST', body: { code } }),
+  })
+}
+
+export function useRequests() {
+  return useQuery({
+    queryKey: ['friends', 'requests'],
+    queryFn: () => api<Requests>('/friends/requests'),
+    retry,
+    // New requests show up without a reload.
+    refetchInterval: 60_000,
+  })
+}
+
+export function useSendRequest() {
+  const changed = useFriendsChanged()
+  return useMutation({
+    mutationFn: (code: string) =>
+      api<{ user_id: string; display_name: string; status: 'sent' | 'friends' }>(
+        '/friends/requests',
+        { method: 'POST', body: { code } },
+      ),
+    onSuccess: changed,
+  })
+}
+
+export function useAcceptRequest() {
+  const changed = useFriendsChanged()
+  return useMutation({
+    mutationFn: (userId: string) =>
+      api<{ user_id: string; display_name: string }>(
+        `/friends/requests/${encodeURIComponent(userId)}/accept`,
+        { method: 'POST' },
+      ),
+    onSuccess: changed,
+  })
+}
+
+/** Decline their request, or cancel yours. */
+export function useDropRequest() {
+  const changed = useFriendsChanged()
+  return useMutation({
+    mutationFn: (userId: string) =>
+      api<void>(`/friends/requests/${encodeURIComponent(userId)}`, { method: 'DELETE' }),
+    onSuccess: changed,
   })
 }
 
