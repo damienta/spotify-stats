@@ -1,10 +1,12 @@
 import { useLocalSearchParams } from 'expo-router'
+import { useState } from 'react'
 import { Pressable, StyleSheet, Text, View } from 'react-native'
 
 import { Artwork } from '@/components/artwork'
 import { Card, Section } from '@/components/card'
 import { DetailScreen, Hero, History, TrackList, Tiles, detailStyles } from '@/components/detail'
 import { count, gigDate, listened, timeTile } from '@/lib/format'
+import { shortLabel, ticketState } from '@/lib/gigs'
 import { openAlbum, openUrl, songPress } from '@/lib/open'
 import { useArtist, useStat } from '@/lib/queries'
 import { useSettings } from '@/lib/settings'
@@ -42,13 +44,16 @@ function Albums({ artist, albums }: { artist: string; albums: AlbumRow[] }) {
 /** Their UK dates from Ticketmaster, when they're touring. */
 function Gigs({ name }: { name: string }) {
   const touring = useStat<Touring[]>('concerts')
+  // Read when the page opens, so ticket states don't change while you look.
+  const [now] = useState(() => Date.now())
   const tour = touring.data?.find((t) => t.artist.toLowerCase() === name.toLowerCase())
   if (!tour?.events.length) return null
   return (
     <Section title="Playing the UK">
       <Card style={detailStyles.list}>
         {tour.events.map((gig) => {
-          const onSale = !gig.status || gig.status === 'onsale'
+          const tickets = ticketState(gig, now)
+          const onSale = tickets.buyable
           return (
             <View key={gig.url + gig.date} style={detailStyles.row}>
               <View style={detailStyles.flex}>
@@ -65,7 +70,7 @@ function Gigs({ name }: { name: string }) {
                 style={[styles.ticket, onSale && styles.ticketOn]}
               >
                 <Text style={[styles.ticketText, onSale && styles.ticketTextOn]}>
-                  {onSale ? 'Tickets' : 'Details'}
+                  {onSale ? 'Tickets' : shortLabel(tickets.label)}
                 </Text>
               </Pressable>
             </View>

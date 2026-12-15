@@ -6,11 +6,12 @@ import { colors } from '@/theme'
 
 type IconName = ComponentProps<typeof Ionicons>['name']
 
-/** The five tabs, as on the web app: icon outlined, filled when it's the open tab. */
+/** The six tabs, as on the web app: icon outlined, filled when it's the open tab. */
 const TABS: { name: string; title: string; icon: IconName; active: IconName }[] = [
   { name: 'index', title: 'Home', icon: 'home-outline', active: 'home' },
   { name: 'top', title: 'Top', icon: 'trophy-outline', active: 'trophy' },
   { name: 'stats', title: 'Stats', icon: 'stats-chart-outline', active: 'stats-chart' },
+  { name: 'gigs', title: 'Gigs', icon: 'ticket-outline', active: 'ticket' },
   { name: 'friends', title: 'Friends', icon: 'people-outline', active: 'people' },
   { name: 'settings', title: 'Settings', icon: 'settings-outline', active: 'settings' },
 ]
