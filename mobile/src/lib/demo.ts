@@ -150,7 +150,74 @@ function artist(name: string) {
     last_played: new Date(Date.now() - (rank + 1) * 3_600_000).toISOString(),
     ranks: { '4_weeks': rank + 1, '6_months': rank + 2, '12_months': rank + 1, all_time: rank + 3 },
     minutes_by_month: months,
-    top_tracks: TRACKS.map((t, i) => ({ name: t, artist_name: ARTISTS[rank], streams: Math.round(200 / (i + 1)), hours: total / 60 / 3 / (i + 1.5) })),
+    top_tracks: TRACKS.map((t, i) => ({ name: t, artist_name: ARTISTS[rank], streams: Math.round(200 / (i + 1)), hours: total / 60 / 3 / (i + 1.5), page: true })),
+    // The demo's top albums are named after its tracks; the first four have pages.
+    top_albums: Array.from({ length: 6 }, (_, i) => ({ name: TRACKS[(rank + i * 3) % TRACKS.length], streams: Math.round(300 / (i + 1)), hours: total / 60 / 2.5 / (i + 1.5), page: i < 4 })),
+  }
+}
+
+function trackPage(name: string, by: string) {
+  const rank = ARTISTS.findIndex((a) => a.toLowerCase() === by.toLowerCase())
+  const title = TRACKS.find((t) => t.toLowerCase() === name.toLowerCase())
+  if (rank < 0 || !title) throw new ApiError(404, 'only your top songs have a page')
+  const page = artist(ARTISTS[rank])
+  const minutes = Math.round(page.minutes / 7)
+  return {
+    name: title,
+    artist_name: ARTISTS[rank],
+    album_name: TRACKS[(rank + 2) % TRACKS.length],
+    minutes,
+    streams: Math.round(minutes / 3.2),
+    artist_minutes: page.minutes,
+    artist_rank: 1 + (TRACKS.indexOf(title) % 4),
+    first_played: page.first_played,
+    last_played: page.last_played,
+    ranks: { '4_weeks': rank + 1, '6_months': rank + 3, '12_months': rank + 4, all_time: rank + 12 },
+    minutes_by_month: page.minutes_by_month.map((m) => ({ ...m, minutes: Math.round(m.minutes / 7) })),
+    most_in_a_day: 14 - rank,
+    most_in_a_day_on: '2026-10-03',
+    longest_streak: 9 - (rank % 5),
+    skip_rate: 0.06,
+  }
+}
+
+function album(name: string, by: string) {
+  const rank = ARTISTS.findIndex((a) => a.toLowerCase() === by.toLowerCase())
+  const title = TRACKS.find((t) => t.toLowerCase() === name.toLowerCase())
+  if (rank < 0 || !title) throw new ApiError(404, 'only your top albums have a page')
+  const page = artist(ARTISTS[rank])
+  const minutes = Math.round(page.minutes / 2.2)
+  const top = Array.from({ length: 9 }, (_, i) => ({ name: `${title} ${['', 'II', 'III', 'interlude', 'reprise', 'part 2', 'outro', 'live', 'acoustic'][i]}`.trim(), artist_name: ARTISTS[rank], streams: Math.round(180 / (i + 1)), hours: minutes / 60 / 3 / (i + 1.5) }))
+  return {
+    name: title,
+    artist_name: ARTISTS[rank],
+    minutes,
+    streams: Math.round(minutes / 3.1),
+    share: page.share / 2.2,
+    artist_minutes: page.minutes,
+    first_played: page.first_played,
+    first_track: TRACKS[(rank + 2) % TRACKS.length],
+    last_played: page.last_played,
+    ranks: { '4_weeks': rank + 2, '6_months': rank + 1, '12_months': rank + 3, all_time: rank + 4 },
+    minutes_by_month: page.minutes_by_month.map((m) => ({ ...m, minutes: Math.round(m.minutes / 2.2) })),
+    top_tracks: top,
+    // The record's order (the songs' suffixes), two never played.
+    tracklist: ['', 'interlude', 'II', 'part 2', 'III', 'reprise', 'B-side', 'outro', 'acoustic', 'live', 'demo'].map((suffix, i) => {
+      const name = `${title} ${suffix}`.trim()
+      const played = top.find((t) => t.name === name)
+      const hours = played?.hours ?? 0
+      // Recent listening leans to the later songs, so the range buttons change the order.
+      const lean = (i + 1) / 6
+      return {
+        number: i + 1,
+        disc: 1,
+        name,
+        hours,
+        streams: played?.streams ?? 0,
+        page: TRACKS.includes(name),
+        hours_by_range: { '4_weeks': hours * 0.08 * lean, '6_months': hours * 0.4 * lean, '12_months': hours * 0.7 },
+      }
+    }),
   }
 }
 
@@ -282,6 +349,8 @@ export async function demoApi(path: string, send?: { method: string; body?: unkn
     }
   }
   if (url.pathname === '/me/artist') return { stat_name: 'artist', generated_at: new Date().toISOString(), data: artist(url.searchParams.get('name') ?? '') }
+  if (url.pathname === '/me/song') return { stat_name: 'track', generated_at: new Date().toISOString(), data: trackPage(url.searchParams.get('name') ?? '', url.searchParams.get('artist') ?? '') }
+  if (url.pathname === '/me/album') return { stat_name: 'album', generated_at: new Date().toISOString(), data: album(url.searchParams.get('name') ?? '', url.searchParams.get('artist') ?? '') }
   const stat = url.pathname.replace('/me/stats/', '')
   const window = url.searchParams.get('window') ?? ''
   return { stat_name: stat, generated_at: new Date().toISOString(), data: data(stat, window) }

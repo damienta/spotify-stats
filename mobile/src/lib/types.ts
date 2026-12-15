@@ -43,6 +43,8 @@ export interface TopRow {
   // From Spotify's catalogue; missing until the stats job has looked the row up.
   image?: string | null
   url?: string | null
+  /** On artist and album pages: whether the song has its own page. */
+  page?: boolean
 }
 
 export interface Period {
@@ -117,9 +119,80 @@ export interface ArtistPage {
   first_track: string
   last_played: string
   /** Your rank in each range, null outside its top 100. */
-  ranks: Record<'4_weeks' | '6_months' | '12_months' | 'all_time', number | null>
+  ranks: Record<RankWindow, number | null>
   minutes_by_month: Period[]
   top_tracks: TopRow[]
+  /** Their albums you play most; `page` says whether it has its own album page. */
+  top_albums?: AlbumRow[]
+  image?: string | null
+  url?: string | null
+}
+
+export type RankWindow = '4_weeks' | '6_months' | '12_months' | 'all_time'
+
+export interface AlbumRow {
+  name: string
+  streams: number
+  hours: number
+  page: boolean
+  image?: string | null
+  url?: string | null
+}
+
+export interface TracklistRow {
+  number: number
+  disc: number
+  name: string
+  hours: number
+  streams: number
+  url?: string | null
+  /** Your hours on it in the shorter ranges; all time is `hours`. */
+  hours_by_range?: Partial<Record<RankWindow, number>>
+  /** Whether the song has its own page. */
+  page?: boolean
+}
+
+/** One of your top albums (jobs/src/stats_jobs/albums.py). */
+export interface AlbumPage {
+  name: string
+  artist_name: string
+  minutes: number
+  streams: number
+  share: number
+  first_played: string
+  first_track: string
+  last_played: string
+  ranks: Record<RankWindow, number | null>
+  minutes_by_month: Period[]
+  /** Your most-played songs on it. */
+  top_tracks: TopRow[]
+  /** Everything you've played by the album's artist, in minutes. */
+  artist_minutes?: number
+  /** The album's songs in order, with your plays. Missing until Spotify has been asked. */
+  tracklist?: TracklistRow[]
+  image?: string | null
+  url?: string | null
+}
+
+/** One of your top songs (jobs/src/stats_jobs/tracks.py). */
+export interface TrackPage {
+  name: string
+  artist_name: string
+  album_name: string | null
+  minutes: number
+  streams: number
+  artist_minutes: number
+  /** Its place among the artist's songs you play: 1 is your favourite. */
+  artist_rank: number
+  first_played: string
+  last_played: string
+  ranks: Record<RankWindow, number | null>
+  minutes_by_month: Period[]
+  most_in_a_day: number
+  most_in_a_day_on: string | null
+  longest_streak: number
+  /** Plays stopped before 30 seconds, out of every play: 0 to 1. */
+  skip_rate: number
   image?: string | null
   url?: string | null
 }

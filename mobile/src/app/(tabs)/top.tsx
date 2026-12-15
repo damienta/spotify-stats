@@ -1,6 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons'
 import { useState } from 'react'
-import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import { Artwork } from '@/components/artwork'
@@ -8,6 +8,7 @@ import { Card } from '@/components/card'
 import { Segmented } from '@/components/segmented'
 import { Problem, Skeleton } from '@/components/states'
 import { count, listened, listenedOther, minutes } from '@/lib/format'
+import { PAGES_FROM_EACH, openAlbum, openArtist, openTrack, openUrl } from '@/lib/open'
 import { useStat } from '@/lib/queries'
 import type { TopRow } from '@/lib/types'
 import { useSettings } from '@/lib/settings'
@@ -34,15 +35,22 @@ const RANGES: { value: Range; label: string }[] = [
 // The list grows in steps, as on the web: top 10, then 50, then 100.
 const STEPS = [10, 50, 100]
 
-// Artist, album and song pages aren't on the phone yet, so every row opens in Spotify.
-const open = (url?: string | null) => (url ? () => Linking.openURL(url) : undefined)
+/** Artists open their page; songs and albums in each range's top 50 too; the rest, Spotify. */
+function press(row: TopRow, rank: number, kind: Kind) {
+  if (kind === 'artists') return () => openArtist(row.name)
+  const artist = row.artist_name
+  if (artist && rank <= PAGES_FROM_EACH) {
+    return kind === 'albums' ? () => openAlbum(row.name, artist) : () => openTrack(row.name, artist)
+  }
+  return openUrl(row.url)
+}
 
 function Leader({ row, kind }: { row: TopRow; kind: Kind }) {
   const unit = useSettings().time
   const other = listenedOther(row.hours * 60, unit)
   return (
     <Card style={styles.flush}>
-      <Pressable onPress={open(row.url)} disabled={!row.url} style={styles.leader}>
+      <Pressable onPress={press(row, 1, kind)} style={styles.leader}>
         <Artwork src={row.image} name={row.name} size={96} round={kind === 'artists'} />
         <View style={styles.flex}>
           <Text style={styles.rank1}>#1</Text>
@@ -68,8 +76,8 @@ function Leader({ row, kind }: { row: TopRow; kind: Kind }) {
 function Row({ row, rank, kind }: { row: TopRow; rank: number; kind: Kind }) {
   return (
     <Pressable
-      onPress={open(row.url)}
-      disabled={!row.url}
+      onPress={press(row, rank, kind)}
+      disabled={!press(row, rank, kind)}
       style={({ pressed }) => [styles.row, pressed && styles.pressed]}
     >
       <Text style={styles.rank}>{rank}</Text>

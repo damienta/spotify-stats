@@ -54,3 +54,22 @@ export function fillPeriod(period: PeriodName, data: Period[], now = new Date())
     highlight: m === now.getMonth(),
   }))
 }
+
+/** Every month from the first play to now, so gaps show as empty bars; the busiest is lit. */
+export function months(data: Period[], now = new Date()): ChartPoint[] {
+  const played = data.find((p) => p.minutes > 0)
+  if (!played) return []
+  const byMonth = new Map(data.map((p) => [p.start.slice(0, 7), p.minutes]))
+  const busiest = Math.max(...data.map((p) => p.minutes))
+  const points: ChartPoint[] = []
+  const first = new Date(`${played.start.slice(0, 7)}-01T12:00:00`)
+  for (let d = first; d <= now; d = new Date(d.getFullYear(), d.getMonth() + 1, 1, 12)) {
+    const value = byMonth.get(`${d.getFullYear()}-${pad(d.getMonth() + 1)}`) ?? 0
+    points.push({
+      label: `${MONTHS[d.getMonth()]} ${String(d.getFullYear()).slice(2)}`,
+      minutes: value,
+      highlight: value === busiest,
+    })
+  }
+  return points
+}
