@@ -23,4 +23,9 @@ jobs:
       - run: npm ci
       - run: npm run typecheck
       - run: npm run lint
+      # Expo ships patch releases often; their version check would fail main with no code
+      # change. Upgrades are done by hand with `npx expo install --fix`. Network hiccups warn.
       - run: npx expo-doctor
+        env:
+          EXPO_DOCTOR_SKIP_DEPENDENCY_VERSION_CHECK: "1"
+          EXPO_DOCTOR_WARN_ON_NETWORK_ERRORS: "1"
