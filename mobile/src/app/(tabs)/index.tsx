@@ -1,4 +1,4 @@
-import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import { Artwork } from '@/components/artwork'
@@ -7,13 +7,13 @@ import { MinutesChart } from '@/components/minutes-chart'
 import { NowPlayingCard } from '@/components/now-playing-card'
 import { Problem, Skeleton } from '@/components/states'
 import { ago, count, greeting, listened, timeTile } from '@/lib/format'
+import { openArtist, openTrack, openUrl, useSongPages } from '@/lib/open'
 import { fillPeriod } from '@/lib/periods'
 import { useMe, useRecent, useStat } from '@/lib/queries'
 import type { Period, TopRow, Totals } from '@/lib/types'
 import { useSettings } from '@/lib/settings'
 import { colors, space } from '@/theme'
 
-const open = (url?: string | null) => (url ? () => Linking.openURL(url) : undefined)
 
 function Header() {
   const me = useMe()
@@ -37,9 +37,18 @@ function Metric({ label, value }: { label: string; value: string }) {
 /** Today's top artist or track, with its picture. Opens in Spotify. */
 function TodayTop({ label, row, round }: { label: string; row?: TopRow; round?: boolean }) {
   const unit = useSettings().time
+  const hasPage = useSongPages()
+  // The artist opens their page; the song its page if it's one of your top songs.
+  const onPress = !row
+    ? undefined
+    : round
+      ? () => openArtist(row.name)
+      : hasPage(row.name, row.artist_name)
+        ? () => openTrack(row.name, row.artist_name!)
+        : openUrl(row.url)
   return (
     <Card style={styles.todayTop}>
-      <Pressable onPress={open(row?.url)} disabled={!row?.url} style={styles.rowLine}>
+      <Pressable onPress={onPress} disabled={!onPress} style={styles.rowLine}>
         {row && <Artwork src={row.image} name={row.name} size={52} round={round} />}
         <View style={styles.flex}>
           <Text style={styles.small}>{label}</Text>
@@ -91,6 +100,7 @@ function Today() {
 
 function RecentlyPlayed() {
   const recent = useRecent(10)
+  const hasPage = useSongPages()
   return (
     <Section title="Recently played">
       <Card style={styles.list}>
@@ -102,8 +112,12 @@ function RecentlyPlayed() {
           recent.data.items.map(({ played_at, track }) => (
             <Pressable
               key={played_at}
-              onPress={open(track.url)}
-              disabled={!track.url}
+              onPress={
+                track.name && hasPage(track.name, track.artists[0])
+                  ? () => openTrack(track.name!, track.artists[0])
+                  : openUrl(track.url)
+              }
+              disabled={!track.url && !hasPage(track.name ?? '', track.artists[0])}
               style={styles.recentRow}
             >
               <Artwork src={track.image} name={track.name ?? '?'} size={44} />
@@ -140,7 +154,7 @@ function TopArtists() {
         >
           {top.data
             ? top.data.slice(0, 10).map((a) => (
-                <Pressable key={a.name} onPress={open(a.url)} style={styles.artist}>
+                <Pressable key={a.name} onPress={() => openArtist(a.name)} style={styles.artist}>
                   <Artwork src={a.image} name={a.name} size={104} round />
                   <Text style={[styles.strong, styles.center]} numberOfLines={1}>
                     {a.name}

@@ -2,7 +2,6 @@ import Ionicons from '@expo/vector-icons/Ionicons'
 import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import {
-  Linking,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -19,6 +18,7 @@ import { MinutesChart } from '@/components/minutes-chart'
 import { Segmented } from '@/components/segmented'
 import { Problem, Skeleton } from '@/components/states'
 import { count, listened, listenedOther, minutes, percent } from '@/lib/format'
+import { openArtist, openTrack, openUrl, useSongPages } from '@/lib/open'
 import { fillPeriod, GRAIN_STAT, type PeriodName } from '@/lib/periods'
 import { useStat } from '@/lib/queries'
 import { useSettings } from '@/lib/settings'
@@ -43,7 +43,6 @@ const PERIODS: { value: PeriodName; label: string; long: string }[] = [
   { value: 'this_year', label: 'Year', long: 'this year' },
 ]
 
-const open = (url?: string | null) => (url ? () => Linking.openURL(url) : undefined)
 
 function BigNumber({ period }: { period: PeriodName }) {
   const totals = useStat<Totals>('totals', period)
@@ -121,9 +120,18 @@ function Chart({ period }: { period: PeriodName }) {
 }
 
 function Favourite({ label, row, round }: { label: string; row?: TopRow; round?: boolean }) {
+  const hasPage = useSongPages()
+  // The artist opens their page; the song its page if it's one of your top songs.
+  const onPress = !row
+    ? undefined
+    : round
+      ? () => openArtist(row.name)
+      : hasPage(row.name, row.artist_name)
+        ? () => openTrack(row.name, row.artist_name!)
+        : openUrl(row.url)
   return (
     <Card style={styles.flush}>
-      <Pressable onPress={open(row?.url)} disabled={!row?.url} style={styles.favourite}>
+      <Pressable onPress={onPress} disabled={!onPress} style={styles.favourite}>
         {row && <Artwork src={row.image} name={row.name} size={56} round={round} />}
         <View style={styles.flex}>
           <Text style={styles.small}>{label}</Text>
@@ -201,7 +209,7 @@ function ListRow({
   right,
   image,
   round,
-  url,
+  onPress,
   accent,
 }: {
   title: string
@@ -209,13 +217,13 @@ function ListRow({
   right: string
   image?: string | null
   round?: boolean
-  url?: string | null
+  onPress?: () => void
   accent?: boolean
 }) {
   return (
     <Pressable
-      onPress={open(url)}
-      disabled={!url}
+      onPress={onPress}
+      disabled={!onPress}
       style={({ pressed }) => [styles.listRow, pressed && styles.pressed]}
     >
       <Artwork src={image} name={title} size={44} round={round} />
@@ -235,6 +243,7 @@ function ListRow({
 function Lists({ period }: { period: PeriodName }) {
   const repeat = useStat<Repeat[]>('on_repeat', period)
   const discoveries = useStat<Discovery[]>('discoveries', period)
+  const hasPage = useSongPages()
   return (
     <>
       <Section title="On repeat">
@@ -249,7 +258,11 @@ function Lists({ period }: { period: PeriodName }) {
                   subtitle={`${r.artist_name} · ${r.day}`}
                   right={`${r.streams}×`}
                   image={r.image}
-                  url={r.url}
+                  onPress={
+                    hasPage(r.track_name, r.artist_name)
+                      ? () => openTrack(r.track_name, r.artist_name)
+                      : openUrl(r.url)
+                  }
                   accent
                 />
               ))
@@ -270,7 +283,7 @@ function Lists({ period }: { period: PeriodName }) {
                   subtitle={`First heard ${d.first_played}`}
                   right={minutes(d.minutes)}
                   image={d.image}
-                  url={d.url}
+                  onPress={openUrl(d.url)}
                   round
                 />
               ))

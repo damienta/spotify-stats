@@ -10,6 +10,7 @@ import { Card, Section } from '@/components/card'
 import { Problem, Skeleton } from '@/components/states'
 import { ApiError } from '@/lib/api'
 import { count, minutes } from '@/lib/format'
+import { openArtist } from '@/lib/open'
 import { useCompare, useFriendSummary, useRemoveFriend } from '@/lib/queries'
 import type { Compare, PublicRow } from '@/lib/types'
 import { colors, space } from '@/theme'
@@ -100,8 +101,7 @@ function BothLove({ compare }: { compare: Compare }) {
           compare.both_love.map((a) => (
             <Pressable
               key={a.name}
-              onPress={a.url ? () => Linking.openURL(a.url!) : undefined}
-              disabled={!a.url}
+              onPress={() => openArtist(a.name)}
               style={({ pressed }) => [styles.row, pressed && styles.pressed]}
             >
               <Artwork src={a.image} name={a.name} size={44} round />

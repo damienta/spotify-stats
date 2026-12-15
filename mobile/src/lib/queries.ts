@@ -3,7 +3,18 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
 import { ApiError, api, type StatDocument } from './api'
-import type { Compare, Friend, FriendSummary, LeaderRow, Me, NowPlaying, Recent } from './types'
+import type {
+  AlbumPage,
+  ArtistPage,
+  Compare,
+  Friend,
+  FriendSummary,
+  LeaderRow,
+  Me,
+  NowPlaying,
+  Recent,
+  TrackPage,
+} from './types'
 
 // A 4xx won't fix itself on retry (not built yet, reconnect needed); anything else might.
 const retry = (failures: number, error: unknown) =>
@@ -21,6 +32,46 @@ export function useStat<T>(name: string, window?: string) {
     queryFn: () => api<StatDocument<T>>(`/me/stats/${name}${query}`),
     retry,
     // Stats change at most hourly, so a 5-minute-old copy is fine.
+    staleTime: 5 * 60_000,
+    select: (doc) => doc.data,
+  })
+}
+
+// Artist, album and song pages: one per top-50 item of each range. A 404 means it isn't in
+// any of them. Keyed under 'stat' so pull-to-refresh refreshes them too.
+
+export function useArtist(name: string) {
+  return useQuery({
+    queryKey: ['stat', 'artist', name.toLowerCase()],
+    queryFn: () => api<StatDocument<ArtistPage>>(`/me/artist?name=${encodeURIComponent(name)}`),
+    retry,
+    staleTime: 5 * 60_000,
+    select: (doc) => doc.data,
+  })
+}
+
+export function useAlbum(name: string, artist: string) {
+  return useQuery({
+    queryKey: ['stat', 'album', artist.toLowerCase(), name.toLowerCase()],
+    queryFn: () =>
+      api<StatDocument<AlbumPage>>(
+        `/me/album?name=${encodeURIComponent(name)}&artist=${encodeURIComponent(artist)}`,
+      ),
+    retry,
+    staleTime: 5 * 60_000,
+    select: (doc) => doc.data,
+  })
+}
+
+/** /me/song, not /me/track: tracker blockers drop ".../track?..." requests. */
+export function useTrack(name: string, artist: string) {
+  return useQuery({
+    queryKey: ['stat', 'track', artist.toLowerCase(), name.toLowerCase()],
+    queryFn: () =>
+      api<StatDocument<TrackPage>>(
+        `/me/song?name=${encodeURIComponent(name)}&artist=${encodeURIComponent(artist)}`,
+      ),
+    retry,
     staleTime: 5 * 60_000,
     select: (doc) => doc.data,
   })

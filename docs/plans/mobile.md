@@ -62,5 +62,8 @@ where they matter.
    the share sheet (links open the website), minutes or hours saved on the phone, sharing, reset
    link, delete my data. Text size and reduced motion follow the phone's own settings. Import
    and Gigs open the website.
-5. **Still to do**: artist, album and song pages (rows open in Spotify until then), Gigs,
-   importing history on the phone, contrast.
+5. **Artist, album and song pages** (built, layout P1, like the web): cover, ranks in each
+   range, tiles, minutes by month, highlights; artist adds top songs, albums and UK dates; album
+   adds the tracklist (album order or most played, by range). Opened from Top, Home, Stats and
+   a friend's "you both love". Songs and albums outside each range's top 50 open in Spotify.
+6. **Still to do**: Gigs, importing history on the phone, contrast.
