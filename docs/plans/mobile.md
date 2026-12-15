@@ -66,4 +66,6 @@ where they matter.
    range, tiles, minutes by month, highlights; artist adds top songs, albums and UK dates; album
    adds the tracklist (album order or most played, by range). Opened from Top, Home, Stats and
    a friend's "you both love". Songs and albums outside each range's top 50 open in Spotify.
-6. **Still to do**: Gigs, importing history on the phone, contrast.
+6. **Gigs** (built, like the web): a sixth tab with every UK date for your top artists by month,
+   your home city / All UK / On sale now; home city chosen in Settings (saved on the phone).
+7. **Still to do**: importing history on the phone (opens the website for now), contrast.

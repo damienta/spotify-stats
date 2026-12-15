@@ -8,12 +8,21 @@ import { Platform } from 'react-native'
 
 export type TimeUnit = 'minutes' | 'hours'
 
+/** Where Gigs looks first, as on the web. ANYWHERE lists every UK date. */
+export const ANYWHERE = 'Anywhere in the UK'
+export const CITIES = [
+  'London', 'Manchester', 'Birmingham', 'Glasgow', 'Leeds', 'Liverpool', 'Bristol',
+  'Newcastle upon Tyne', 'Nottingham', 'Sheffield', 'Brighton', 'Cardiff', 'Edinburgh',
+  'Belfast', ANYWHERE,
+]
+
 export interface Settings {
   time: TimeUnit
+  city: string
 }
 
 const KEY = 'spotify-stats.settings'
-const DEFAULTS: Settings = { time: 'minutes' }
+const DEFAULTS: Settings = { time: 'minutes', city: 'London' }
 
 let current: Settings = DEFAULTS
 const listeners = new Set<() => void>()

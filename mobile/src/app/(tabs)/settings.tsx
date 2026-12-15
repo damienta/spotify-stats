@@ -9,12 +9,12 @@ import { deleteAccount } from '@/lib/api'
 import { SITE_URL } from '@/lib/config'
 import { useMe, useResetInvite, useSetSharing } from '@/lib/queries'
 import { logout, useSession } from '@/lib/session'
-import { type TimeUnit, updateSettings, useSettings } from '@/lib/settings'
+import { CITIES, type TimeUnit, updateSettings, useSettings } from '@/lib/settings'
 import { colors, space } from '@/theme'
 
 // The web app's Settings (web/src/screens/Settings.tsx), less what the phone does itself:
 // text size follows the phone's own setting, and reduced motion follows the phone's too.
-// Gigs and importing your history are on the website for now, so those open it.
+// Importing your history is on the website for now, so that opens it.
 
 type IconName = ComponentProps<typeof Ionicons>['name']
 
@@ -187,6 +187,24 @@ export default function Settings() {
               ]}
             />
           </Row>
+          <Row label="Home city" hint="Gigs shows dates here first.">
+            <View style={styles.chips}>
+              {CITIES.map((c) => {
+                const on = settings.city === c
+                return (
+                  <Pressable
+                    key={c}
+                    onPress={() => updateSettings({ city: c })}
+                    accessibilityRole="radio"
+                    accessibilityState={{ checked: on }}
+                    style={[styles.chip, on && styles.chipOn]}
+                  >
+                    <Text style={[styles.chipText, on && styles.chipTextOn]}>{c}</Text>
+                  </Pressable>
+                )
+              })}
+            </View>
+          </Row>
           <Text style={styles.hint}>
             Text size and reduced motion follow your phone’s own settings.
           </Text>
@@ -202,9 +220,6 @@ export default function Settings() {
             hint="Add every year from your Spotify export, not only what the app has seen."
           >
             <Button title="Open import" icon="open-outline" onPress={openSite('/import')} />
-          </Row>
-          <Row label="Gigs and home city" hint="Your artists' UK dates, your city first.">
-            <Button title="Open the website" icon="open-outline" onPress={openSite('/')} />
           </Row>
         </Card>
       </Section>
@@ -291,4 +306,16 @@ const styles = StyleSheet.create({
   },
   dangerButtonText: { color: '#fff', fontWeight: '700' },
   cancel: { borderRadius: 999, paddingHorizontal: 18, paddingVertical: 10 },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  chip: {
+    borderRadius: 999,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    backgroundColor: colors.card,
+    borderColor: colors.border,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  chipOn: { backgroundColor: colors.accent, borderColor: colors.accent },
+  chipText: { color: colors.muted, fontSize: 13, fontWeight: '600' },
+  chipTextOn: { color: '#000' },
 })
