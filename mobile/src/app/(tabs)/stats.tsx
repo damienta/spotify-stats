@@ -1,10 +1,12 @@
+import { useScrollToTop } from 'expo-router'
 import Ionicons from '@expo/vector-icons/Ionicons'
 import { useQueryClient } from '@tanstack/react-query'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import {
   Pressable,
   RefreshControl,
   ScrollView,
+  type ScrollViewInstance,
   StyleSheet,
   Text,
   View,
@@ -300,6 +302,9 @@ function Lists({ period }: { period: PeriodName }) {
 
 /** Day, week, month or year: the big number, tiles, chart, favourites, clock and streaks. */
 export default function Stats() {
+  // Tapping this tab again while you're on it scrolls back to the top.
+  const scroller = useRef<ScrollViewInstance>(null)
+  useScrollToTop(scroller)
   const insets = useSafeAreaInsets()
   const client = useQueryClient()
   const [period, setPeriod] = useState<PeriodName>('this_week')
@@ -312,6 +317,7 @@ export default function Stats() {
   }
   return (
     <ScrollView
+      ref={scroller}
       style={styles.screen}
       contentContainerStyle={[styles.content, { paddingTop: insets.top + 12 }]}
       refreshControl={

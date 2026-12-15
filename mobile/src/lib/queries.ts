@@ -6,6 +6,7 @@ import { ApiError, api, type StatDocument } from './api'
 import type {
   AlbumPage,
   ArtistPage,
+  CodePreview,
   Compare,
   Friend,
   FriendSummary,
@@ -13,6 +14,7 @@ import type {
   Me,
   NowPlaying,
   Recent,
+  Requests,
   TrackPage,
 } from './types'
 
@@ -116,15 +118,6 @@ export function useLeaderboard() {
   })
 }
 
-export function useInvite() {
-  return useQuery({
-    queryKey: ['friends', 'invite'],
-    queryFn: () => api<{ invite: string }>('/friends/invite').then((r) => r.invite),
-    retry,
-    staleTime: Infinity,
-  })
-}
-
 export function useFriendSummary(userId: string) {
   return useQuery({
     queryKey: ['friends', 'summary', userId],
@@ -152,14 +145,6 @@ export function useRemoveFriend() {
   })
 }
 
-export function useResetInvite() {
-  const client = useQueryClient()
-  return useMutation({
-    mutationFn: () => api<{ invite: string }>('/friends/invite/reset', { method: 'POST' }),
-    onSuccess: (r) => client.setQueryData(['friends', 'invite'], r.invite),
-  })
-}
-
 export function useSetSharing() {
   const client = useQueryClient()
   return useMutation({
@@ -170,5 +155,80 @@ export function useSetSharing() {
       // You drop off (or back onto) friends' boards; your own board shows you either way.
       client.invalidateQueries({ queryKey: ['friends', 'leaderboard'] })
     },
+  })
+}
+
+function useFriendsChanged() {
+  const client = useQueryClient()
+  return () => client.invalidateQueries({ queryKey: ['friends'] })
+}
+
+// Friend codes and requests. Codes go in POST bodies, never URLs, like invite tokens did.
+
+export function useFriendCode() {
+  return useQuery({
+    queryKey: ['friends', 'code'],
+    queryFn: () => api<{ code: string }>('/friends/code').then((r) => r.code),
+    retry,
+    staleTime: Infinity,
+  })
+}
+
+export function useResetCode() {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: () => api<{ code: string }>('/friends/code/reset', { method: 'POST' }),
+    onSuccess: (r) => client.setQueryData(['friends', 'code'], r.code),
+  })
+}
+
+export function useCodePreview() {
+  return useMutation({
+    mutationFn: (code: string) =>
+      api<CodePreview>('/friends/code/preview', { method: 'POST', body: { code } }),
+  })
+}
+
+export function useRequests() {
+  return useQuery({
+    queryKey: ['friends', 'requests'],
+    queryFn: () => api<Requests>('/friends/requests'),
+    retry,
+    // New requests show up without a reload.
+    refetchInterval: 60_000,
+  })
+}
+
+export function useSendRequest() {
+  const changed = useFriendsChanged()
+  return useMutation({
+    mutationFn: (code: string) =>
+      api<{ user_id: string; display_name: string; status: 'sent' | 'friends' }>(
+        '/friends/requests',
+        { method: 'POST', body: { code } },
+      ),
+    onSuccess: changed,
+  })
+}
+
+export function useAcceptRequest() {
+  const changed = useFriendsChanged()
+  return useMutation({
+    mutationFn: (userId: string) =>
+      api<{ user_id: string; display_name: string }>(
+        `/friends/requests/${encodeURIComponent(userId)}/accept`,
+        { method: 'POST' },
+      ),
+    onSuccess: changed,
+  })
+}
+
+/** Decline their request, or cancel yours. */
+export function useDropRequest() {
+  const changed = useFriendsChanged()
+  return useMutation({
+    mutationFn: (userId: string) =>
+      api<void>(`/friends/requests/${encodeURIComponent(userId)}`, { method: 'DELETE' }),
+    onSuccess: changed,
   })
 }
