@@ -14,7 +14,15 @@ from stats_api.app import (
     get_stats_table,
     get_users,
 )
-from stats_api.friends import MAX_FRIENDS, AlreadyFriends, FriendsTable
+from stats_api.friends import (
+    CODE_ALPHABET,
+    MAX_FRIENDS,
+    MAX_PENDING,
+    AlreadyFriends,
+    FriendsTable,
+    normalise_code,
+    show_code,
+)
 from stats_api.sessions import sign
 from stats_ingest.spotify import SpotifyConfig, Tokens
 from stats_ingest.storage import UsersTable, new_user
@@ -382,3 +390,161 @@ def test_leaderboard_with_no_friends_is_just_you(client):
     board = client.get("/friends/leaderboard", headers=auth("alice")).json()["leaderboard"]
 
     assert [(r["user_id"], r["minutes"]) for r in board] == [("alice", 0)]
+
+
+# Adding friends by code: a code finds a person, a request asks them, accepting makes friends.
+
+
+def code_of(client, user_id):
+    response = client.get("/friends/code", headers=auth(user_id))
+    assert response.status_code == 200, response.text
+    return response.json()["code"]
+
+
+def ask(client, sender, owner):
+    return client.post(
+        "/friends/requests", json={"code": code_of(client, owner)}, headers=auth(sender)
+    )
+
+
+def friendships():
+    """Friendship items only: codes and requests share the table under other partitions."""
+    return {(a, b) for a, b in friend_items() if "#" not in a}
+
+
+def test_a_code_is_eight_unambiguous_characters_shown_in_two_halves(client):
+    code = code_of(client, "alice")
+
+    assert len(code) == 9 and code[4] == "-"
+    assert all(c in CODE_ALPHABET for c in code.replace("-", ""))
+    assert code_of(client, "alice") == code
+
+
+def test_typed_codes_forgive_case_spaces_dashes_and_lookalike_letters():
+    assert normalise_code("abcd-2345") == "ABCD2345"
+    assert normalise_code(" ab cd 23 45 ") == "ABCD2345"
+    assert normalise_code("OIL0-1111") == "0110" + "1111"
+    assert normalise_code("ABCD-234") is None
+    assert normalise_code("ABCD-234U") is None
+    assert show_code("ABCD2345") == "ABCD-2345"
+
+
+def test_preview_says_whose_code_it_is(client):
+    code = code_of(client, "alice")
+
+    preview = client.post("/friends/code/preview", json={"code": code.lower()}, headers=auth("bob"))
+
+    assert preview.json() == {
+        "user_id": "alice",
+        "display_name": "Alice",
+        "is_you": False,
+        "already_friends": False,
+        "requested": False,
+        "requested_you": False,
+    }
+
+
+def test_a_request_alone_does_not_make_friends(client):
+    response = ask(client, "bob", "alice")
+
+    assert response.status_code == 201
+    assert response.json()["status"] == "sent"
+    assert friendships() == set()
+    waiting = client.get("/friends/requests", headers=auth("alice")).json()
+    sent = client.get("/friends/requests", headers=auth("bob")).json()
+    assert [r["display_name"] for r in waiting["incoming"]] == ["Bob"]
+    assert [r["display_name"] for r in sent["outgoing"]] == ["Alice"]
+
+
+def test_accepting_makes_friends_both_ways_and_clears_the_request(client):
+    ask(client, "bob", "alice")
+
+    accepted = client.post("/friends/requests/bob/accept", headers=auth("alice"))
+
+    assert accepted.status_code == 201
+    assert accepted.json()["display_name"] == "Bob"
+    assert friendships() == {("alice", "bob"), ("bob", "alice")}
+    assert client.get("/friends/requests", headers=auth("alice")).json()["incoming"] == []
+    again = client.post("/friends/requests/bob/accept", headers=auth("alice"))
+    assert again.status_code == 404
+
+
+def test_only_the_person_asked_can_accept(client):
+    ask(client, "bob", "alice")
+
+    for who in ("bob", "carol"):
+        assert client.post("/friends/requests/bob/accept", headers=auth(who)).status_code == 404
+    assert friendships() == set()
+
+
+def test_asking_someone_who_asked_you_makes_friends_at_once(client):
+    ask(client, "bob", "alice")
+
+    response = ask(client, "alice", "bob")
+
+    assert response.json()["status"] == "friends"
+    assert friendships() == {("alice", "bob"), ("bob", "alice")}
+    assert client.get("/friends/requests", headers=auth("bob")).json()["outgoing"] == []
+
+
+def test_your_own_code_twice_asking_and_friends_are_refused(client):
+    assert ask(client, "alice", "alice").status_code == 400
+    assert ask(client, "bob", "alice").status_code == 201
+    assert ask(client, "bob", "alice").status_code == 409
+    client.post("/friends/requests/bob/accept", headers=auth("alice"))
+    assert ask(client, "bob", "alice").status_code == 409
+
+
+def test_decline_and_cancel_remove_the_request(client):
+    ask(client, "bob", "alice")
+    ask(client, "carol", "alice")
+
+    declined = client.delete("/friends/requests/bob", headers=auth("alice"))
+    cancelled = client.delete("/friends/requests/alice", headers=auth("carol"))
+
+    assert declined.status_code == cancelled.status_code == 204
+    assert client.get("/friends/requests", headers=auth("alice")).json()["incoming"] == []
+    assert client.delete("/friends/requests/bob", headers=auth("alice")).status_code == 404
+    assert friendships() == set()
+
+
+def test_a_reset_code_finds_nobody(client):
+    old = code_of(client, "alice")
+
+    new = client.post("/friends/code/reset", headers=auth("alice")).json()["code"]
+
+    assert new != old
+    gone = client.post("/friends/code/preview", json={"code": old}, headers=auth("bob"))
+    assert gone.status_code == 404
+    found = client.post("/friends/code/preview", json={"code": new}, headers=auth("bob"))
+    assert found.json()["display_name"] == "Alice"
+
+
+def test_unknown_and_malformed_codes_are_not_found(client):
+    for code in ("ZZZZ-ZZZZ", "nope", "ABCD-234U"):
+        response = client.post("/friends/requests", json={"code": code}, headers=auth("bob"))
+        assert response.status_code == 404
+
+
+def test_requests_waiting_on_one_person_are_capped(client):
+    code = code_of(client, "alice")
+    for i in range(MAX_PENDING):
+        friends().request(f"fan{i}", "alice")
+    users().put(new_user("dave", "Dave", Tokens("a", "r", 9e9)))
+
+    response = client.post("/friends/requests", json={"code": code}, headers=auth("dave"))
+
+    assert response.status_code == 422
+
+
+def test_delete_me_removes_your_code_and_requests(client):
+    ask(client, "bob", "alice")
+    ask(client, "alice", "carol")
+    code = code_of(client, "alice")
+
+    assert client.delete("/me", headers=auth("alice")).status_code == 204
+
+    items = boto3.resource("dynamodb").Table("friends").scan()["Items"]
+    assert not [i for i in items if "alice" in (i["user_id"], i["friend_id"], i.get("owner"))]
+    gone = client.post("/friends/code/preview", json={"code": code}, headers=auth("bob"))
+    assert gone.status_code == 404

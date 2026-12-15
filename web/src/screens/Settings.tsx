@@ -7,7 +7,7 @@ import { Segmented } from '@/components/Segmented'
 import SpotlightCard from '@/components/SpotlightCard'
 import { Button } from '@/components/ui/button'
 import { deleteAccount, logout } from '@/lib/api'
-import { useMe, useResetInvite, useSetSharing } from '@/lib/queries'
+import { useMe, useResetCode, useSetSharing } from '@/lib/queries'
 import {
   CITIES,
   type Contrast,
@@ -75,13 +75,15 @@ function DeleteAccount() {
   )
 }
 
-function ResetInvite() {
-  const reset = useResetInvite()
-  if (reset.isSuccess) return <p className="text-sm font-semibold text-accent">New link made</p>
+function ResetCode() {
+  const reset = useResetCode()
+  if (reset.isSuccess) {
+    return <p className="text-sm font-semibold text-accent">New code: {reset.data.code}</p>
+  }
   return (
     <Button variant="glass" onClick={() => reset.mutate()} disabled={reset.isPending}>
       <RotateCcw className="size-4" />
-      {reset.isPending ? 'Resetting…' : 'Reset my link'}
+      {reset.isPending ? 'Resetting…' : 'New code'}
     </Button>
   )
 }
@@ -112,8 +114,8 @@ function Friends() {
             ]}
           />
         </Row>
-        <Row label="Invite link" hint="Makes a new link. Links you've already sent stop working.">
-          <ResetInvite />
+        <Row label="Friend code" hint="Gives you a new code. Your old one stops working.">
+          <ResetCode />
         </Row>
       </SpotlightCard>
     </Section>

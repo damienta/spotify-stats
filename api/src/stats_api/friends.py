@@ -7,6 +7,7 @@ See docs/plans/friends.md.
 
 from __future__ import annotations
 
+import secrets
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any
@@ -16,7 +17,50 @@ MAX_FRIENDS = 50
 INVITE_TTL_S = 14 * 24 * 3600
 
 
+# Friend codes: 8 characters from Crockford's base 32 (no I, L, O or U, so nothing reads as
+# 1 or 0), shown as ABCD-2345. 32^8 is about a trillion codes. A code can be passed around,
+# so adding by code sends a request the other person accepts; it never makes friends alone.
+CODE_ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
+CODE_LENGTH = 8
+# Requests waiting on one person, so nobody's inbox can be flooded.
+MAX_PENDING = 50
+
+
+def new_code() -> str:
+    return "".join(secrets.choice(CODE_ALPHABET) for _ in range(CODE_LENGTH))
+
+
+def normalise_code(raw: str) -> str | None:
+    """What someone typed, as a code: any case, spaces and dashes ignored, and the letters
+    people mix up with digits (O, I, L) read as the digits. None if it can't be a code."""
+    code = "".join(raw.upper().split()).replace("-", "")
+    code = code.replace("O", "0").replace("I", "1").replace("L", "1")
+    if len(code) != CODE_LENGTH or any(c not in CODE_ALPHABET for c in code):
+        return None
+    return code
+
+
+def show_code(code: str) -> str:
+    return f"{code[:4]}-{code[4:]}"
+
+
+# Codes and requests live in the friends table beside the friendships, under partitions no
+# user id can collide with (Spotify ids have no "#"), so `of(user)` never sees them:
+#   code#<CODE>   / owner   -> who the code belongs to
+#   codeof#<user> / code    -> the user's current code (a reset replaces it)
+#   in#<to>       / <from>  -> a request waiting for <to>
+#   out#<from>    / <to>    -> the same request, from the sender's side
+
+
 class AlreadyFriends(Exception):
+    pass
+
+
+class AlreadyRequested(Exception):
+    pass
+
+
+class NoRequest(Exception):
     pass
 
 
@@ -104,12 +148,189 @@ class FriendsTable:
             raise NotFriends from e
 
     def remove_all(self, user_id: str) -> int:
-        """Every friendship of a user, both directions: for DELETE /me."""
+        """Every friendship of a user, both directions, and their code and requests: for
+        DELETE /me."""
         friends = self.of(user_id)
         for f in friends:
             self.table.delete_item(Key={"user_id": f.friend_id, "friend_id": user_id})
             self.table.delete_item(Key={"user_id": user_id, "friend_id": f.friend_id})
+        for sender, _ in self.requests_in(user_id):
+            self.drop_request(sender, user_id)
+        for to, _ in self.requests_out(user_id):
+            self.drop_request(user_id, to)
+        current = self._current_code(user_id)
+        if current:
+            self.table.delete_item(Key={"user_id": f"code#{current}", "friend_id": "owner"})
+            self.table.delete_item(Key={"user_id": f"codeof#{user_id}", "friend_id": "code"})
         return len(friends)
+
+    # Friend codes.
+
+    def _current_code(self, user_id: str) -> str | None:
+        item = self.table.get_item(Key={"user_id": f"codeof#{user_id}", "friend_id": "code"})
+        return item.get("Item", {}).get("code")
+
+    def code_of(self, user_id: str, reset: bool = False) -> str:
+        """The user's code, made on first use. A reset gives a new one and the old one stops
+        working at once."""
+        current = self._current_code(user_id)
+        if current and not reset:
+            return current
+        client = self.table.meta.client
+        for _ in range(5):
+            code = new_code()
+            items: list[dict[str, Any]] = [
+                {
+                    "Put": {
+                        "TableName": self.table.name,
+                        "Item": {"user_id": f"code#{code}", "friend_id": "owner", "owner": user_id},
+                        "ConditionExpression": "attribute_not_exists(user_id)",
+                    }
+                },
+                {
+                    "Put": {
+                        "TableName": self.table.name,
+                        "Item": {"user_id": f"codeof#{user_id}", "friend_id": "code", "code": code},
+                    }
+                },
+            ]
+            if current:
+                items.append(
+                    {
+                        "Delete": {
+                            "TableName": self.table.name,
+                            "Key": {"user_id": f"code#{current}", "friend_id": "owner"},
+                        }
+                    }
+                )
+            try:
+                client.transact_write_items(TransactItems=items)
+                return code
+            except client.exceptions.TransactionCanceledException:
+                continue  # Taken (about one in a trillion): draw another.
+        raise RuntimeError("couldn't find a free friend code")
+
+    def code_owner(self, code: str) -> str | None:
+        """Whose code this is. Only a user's current code counts, so a code left behind by a
+        reset, or by two first requests at once, finds nobody."""
+        item = self.table.get_item(Key={"user_id": f"code#{code}", "friend_id": "owner"})
+        owner = item.get("Item", {}).get("owner")
+        return owner if owner and self._current_code(owner) == code else None
+
+    # Requests.
+
+    def _pending(self, partition: str) -> list[tuple[str, str]]:
+        items, kwargs = [], {}
+        while True:
+            page = self.table.query(
+                KeyConditionExpression="user_id = :u",
+                ExpressionAttributeValues={":u": partition},
+                **kwargs,
+            )
+            items.extend(page["Items"])
+            if "LastEvaluatedKey" not in page:
+                return [(i["friend_id"], i["sent"]) for i in items]
+            kwargs["ExclusiveStartKey"] = page["LastEvaluatedKey"]
+
+    def requests_in(self, user_id: str) -> list[tuple[str, str]]:
+        """(sender, sent at) for each request waiting for the user."""
+        return self._pending(f"in#{user_id}")
+
+    def requests_out(self, user_id: str) -> list[tuple[str, str]]:
+        """(recipient, sent at) for each request the user has sent."""
+        return self._pending(f"out#{user_id}")
+
+    def has_request(self, sender: str, to: str) -> bool:
+        item = self.table.get_item(Key={"user_id": f"in#{to}", "friend_id": sender})
+        return "Item" in item
+
+    def request(self, sender: str, to: str, now: datetime | None = None) -> str:
+        """Both sides of a request, or neither."""
+        sent = (now or datetime.now(UTC)).isoformat(timespec="seconds")
+        client = self.table.meta.client
+        try:
+            client.transact_write_items(
+                TransactItems=[
+                    {
+                        "Put": {
+                            "TableName": self.table.name,
+                            "Item": {"user_id": f"in#{to}", "friend_id": sender, "sent": sent},
+                            "ConditionExpression": "attribute_not_exists(friend_id)",
+                        }
+                    },
+                    {
+                        "Put": {
+                            "TableName": self.table.name,
+                            "Item": {"user_id": f"out#{sender}", "friend_id": to, "sent": sent},
+                        }
+                    },
+                ]
+            )
+        except client.exceptions.TransactionCanceledException as e:
+            raise AlreadyRequested from e
+        return sent
+
+    def drop_request(self, sender: str, to: str) -> bool:
+        """Decline or cancel: removes both sides. False if there was no such request."""
+        client = self.table.meta.client
+        try:
+            client.transact_write_items(
+                TransactItems=[
+                    {
+                        "Delete": {
+                            "TableName": self.table.name,
+                            "Key": {"user_id": f"in#{to}", "friend_id": sender},
+                            "ConditionExpression": "attribute_exists(friend_id)",
+                        }
+                    },
+                    {
+                        "Delete": {
+                            "TableName": self.table.name,
+                            "Key": {"user_id": f"out#{sender}", "friend_id": to},
+                        }
+                    },
+                ]
+            )
+        except client.exceptions.TransactionCanceledException:
+            return False
+        return True
+
+    def accept(self, sender: str, to: str, now: datetime | None = None) -> str:
+        """The request goes and the friendship appears in one transaction, so a double tap
+        can't make friends twice or leave a request behind."""
+        since = (now or datetime.now(UTC)).isoformat(timespec="seconds")
+        client = self.table.meta.client
+        try:
+            client.transact_write_items(
+                TransactItems=[
+                    {
+                        "Delete": {
+                            "TableName": self.table.name,
+                            "Key": {"user_id": f"in#{to}", "friend_id": sender},
+                            "ConditionExpression": "attribute_exists(friend_id)",
+                        }
+                    },
+                    {
+                        "Delete": {
+                            "TableName": self.table.name,
+                            "Key": {"user_id": f"out#{sender}", "friend_id": to},
+                        }
+                    },
+                    *(
+                        {
+                            "Put": {
+                                "TableName": self.table.name,
+                                "Item": {"user_id": x, "friend_id": y, "since": since},
+                                "ConditionExpression": "attribute_not_exists(friend_id)",
+                            }
+                        }
+                        for x, y in ((sender, to), (to, sender))
+                    ),
+                ]
+            )
+        except client.exceptions.TransactionCanceledException as e:
+            raise NoRequest from e
+        return since
 
 
 # Comparing tastes. Lists are `top_artists` documents: rows with `name`, `hours`, and the

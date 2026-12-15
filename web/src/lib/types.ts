@@ -225,6 +225,29 @@ export interface LeaderRow {
   is_you: boolean
 }
 
+/** Whose friend code it is (POST /friends/code/preview). */
+export interface CodePreview {
+  user_id: string
+  display_name: string
+  is_you: boolean
+  already_friends: boolean
+  /** You've already asked them. */
+  requested: boolean
+  /** They've asked you: sending makes you friends straight away. */
+  requested_you: boolean
+}
+
+export interface FriendRequest {
+  user_id: string
+  display_name: string
+  sent: string
+}
+
+export interface Requests {
+  incoming: FriendRequest[]
+  outgoing: FriendRequest[]
+}
+
 export interface InvitePreview {
   display_name: string
   is_you: boolean

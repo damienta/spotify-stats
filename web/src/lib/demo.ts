@@ -252,10 +252,22 @@ const FRIENDS = [
   { user_id: 'demo-alex', display_name: 'Alex', minutes: 0, streak: 0, offset: 6, sharing: false },
 ]
 const STRANGER = { user_id: 'demo-jo', display_name: 'Jo', minutes: 655, streak: 3, offset: 8, sharing: true }
-const demoState = { share: true, friends: FRIENDS.map((f) => f.user_id), invite: 'demo-invite' }
+const KIT = { user_id: 'demo-kit', display_name: 'Kit', minutes: 980, streak: 12, offset: 4, sharing: true }
+const demoState = {
+  share: true,
+  friends: FRIENDS.map((f) => f.user_id),
+  invite: 'demo-invite',
+  // Friend codes: yours, and any other valid code is Jo's. Kit has asked you already.
+  code: 'K7QF-3MWP',
+  incoming: [KIT.user_id] as string[],
+  outgoing: [] as string[],
+}
+const CODE_CHARS = /^[0-9A-HJKMNP-TV-Z]{8}$/
+const cleanCode = (raw = '') =>
+  raw.toUpperCase().replace(/[\s-]/g, '').replace(/O/g, '0').replace(/[IL]/g, '1')
 const MY_MINUTES = 1766
 
-const everyone = [...FRIENDS, STRANGER]
+const everyone = [...FRIENDS, STRANGER, KIT]
 const person = (id: string) => everyone.find((f) => f.user_id === id)
 // Each friend's artists are yours, shifted, plus a few you've never played.
 const theirArtists = (offset: number) =>
@@ -266,7 +278,59 @@ const theirArtists = (offset: number) =>
     url: null,
   }))
 
+function codes(path: string, method: string, body: { code?: string }): unknown {
+  const sent = '2026-12-14T19:00:00+00:00'
+  const row = (id: string) => ({ user_id: id, display_name: person(id)!.display_name, sent })
+  if (path === '/friends/code') return { code: demoState.code }
+  if (path === '/friends/code/reset') {
+    demoState.code = Array.from({ length: 8 }, () => '23456789ABCDEFGHJKMNPQRSTVWXYZ'[Math.floor(Math.random() * 30)])
+      .join('')
+      .replace(/^(.{4})/, '$1-')
+    return { code: demoState.code }
+  }
+  if (path === '/friends/requests' && method === 'GET') {
+    return { incoming: demoState.incoming.map(row), outgoing: demoState.outgoing.map(row) }
+  }
+  const [, , , id, action] = path.split('/')
+  if (path.startsWith('/friends/requests/') && action === 'accept') {
+    if (!demoState.incoming.includes(id)) throw new ApiError(404, 'not found')
+    demoState.incoming = demoState.incoming.filter((i) => i !== id)
+    demoState.friends.push(id)
+    return { user_id: id, display_name: person(id)!.display_name, since: new Date().toISOString() }
+  }
+  if (path.startsWith('/friends/requests/') && method === 'DELETE') {
+    const had = demoState.incoming.includes(id) || demoState.outgoing.includes(id)
+    if (!had) throw new ApiError(404, 'not found')
+    demoState.incoming = demoState.incoming.filter((i) => i !== id)
+    demoState.outgoing = demoState.outgoing.filter((i) => i !== id)
+    return undefined
+  }
+  // Preview and send: your own code is you, any other well-formed code is Jo's.
+  const code = cleanCode(body.code)
+  if (!CODE_CHARS.test(code)) throw new ApiError(404, 'no one has that code')
+  const mine = code === cleanCode(demoState.code)
+  const them = STRANGER.user_id
+  if (path === '/friends/code/preview') {
+    return {
+      user_id: mine ? 'demo' : them,
+      display_name: mine ? 'Demo listener' : STRANGER.display_name,
+      is_you: mine,
+      already_friends: !mine && demoState.friends.includes(them),
+      requested: !mine && demoState.outgoing.includes(them),
+      requested_you: false,
+    }
+  }
+  if (mine) throw new ApiError(400, "that's your own code")
+  if (demoState.friends.includes(them)) throw new ApiError(409, "you're already friends")
+  if (demoState.outgoing.includes(them)) throw new ApiError(409, "you've already asked them")
+  demoState.outgoing.push(them)
+  return { user_id: them, display_name: STRANGER.display_name, status: 'sent', sent }
+}
+
 function friends(path: string, method: string, body: { invite?: string }): unknown {
+  if (path.startsWith('/friends/code') || path.startsWith('/friends/requests')) {
+    return codes(path, method, body as { code?: string })
+  }
   const visible = (id: string) => {
     const f = person(id)
     if (!f || !demoState.friends.includes(id) || !f.sharing) throw new ApiError(404, 'not found')
