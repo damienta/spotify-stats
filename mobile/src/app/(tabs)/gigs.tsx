@@ -1,7 +1,16 @@
+import { useScrollToTop } from 'expo-router'
 import Ionicons from '@expo/vector-icons/Ionicons'
 import { useQueryClient } from '@tanstack/react-query'
-import { useState } from 'react'
-import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native'
+import { useRef, useState } from 'react'
+import {
+  Pressable,
+  RefreshControl,
+  ScrollView,
+  type ScrollViewInstance,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import { Artwork } from '@/components/artwork'
@@ -86,6 +95,9 @@ function Row({ row, now }: { row: GigRow; now: number }) {
 }
 
 export default function Gigs() {
+  // Tapping this tab again while you're on it scrolls back to the top.
+  const scroller = useRef<ScrollViewInstance>(null)
+  useScrollToTop(scroller)
   const insets = useSafeAreaInsets()
   const client = useQueryClient()
   const touring = useStat<Touring[]>('concerts')
@@ -118,6 +130,7 @@ export default function Gigs() {
 
   return (
     <ScrollView
+      ref={scroller}
       style={styles.screen}
       contentContainerStyle={[styles.content, { paddingTop: insets.top + 12 }]}
       refreshControl={

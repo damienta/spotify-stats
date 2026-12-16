@@ -1,4 +1,13 @@
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
+import { useScrollToTop } from 'expo-router'
+import { useRef } from 'react'
+import {
+  Pressable,
+  ScrollView,
+  type ScrollViewInstance,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import { Artwork } from '@/components/artwork'
@@ -171,9 +180,13 @@ function TopArtists() {
 
 /** Home, laid out like the web app on a phone (layout E1): one column, the same cards. */
 export default function Home() {
+  // Tapping this tab again while you're on it scrolls back to the top.
+  const scroller = useRef<ScrollViewInstance>(null)
+  useScrollToTop(scroller)
   const insets = useSafeAreaInsets()
   return (
     <ScrollView
+      ref={scroller}
       style={styles.screen}
       contentContainerStyle={[styles.content, { paddingTop: insets.top + 12 }]}
     >

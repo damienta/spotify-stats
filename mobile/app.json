@@ -34,6 +34,13 @@
         }
       ],
       "expo-secure-store",
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Stats uses the camera to scan a friend's QR code.",
+          "recordAudioAndroid": false
+        }
+      ],
       "expo-image",
       "expo-status-bar",
       "expo-web-browser"

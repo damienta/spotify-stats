@@ -1,6 +1,14 @@
+import { useScrollToTop } from 'expo-router'
 import Ionicons from '@expo/vector-icons/Ionicons'
-import { useState } from 'react'
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
+import { useRef, useState } from 'react'
+import {
+  Pressable,
+  ScrollView,
+  type ScrollViewInstance,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import { Artwork } from '@/components/artwork'
@@ -146,11 +154,15 @@ function TopList({ kind, range }: { kind: Kind; range: Range }) {
 
 /** Your top tracks, artists and albums for each range: layout T1, like the web app. */
 export default function Top() {
+  // Tapping this tab again while you're on it scrolls back to the top.
+  const scroller = useRef<ScrollViewInstance>(null)
+  useScrollToTop(scroller)
   const insets = useSafeAreaInsets()
   const [kind, setKind] = useState<Kind>('tracks')
   const [range, setRange] = useState<Range>('4_weeks')
   return (
     <ScrollView
+      ref={scroller}
       style={styles.screen}
       contentContainerStyle={[styles.content, { paddingTop: insets.top + 12 }]}
     >

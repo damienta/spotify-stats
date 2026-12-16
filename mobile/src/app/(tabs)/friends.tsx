@@ -1,29 +1,54 @@
 import Ionicons from '@expo/vector-icons/Ionicons'
-import { router } from 'expo-router'
-import { Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-native'
+import * as Clipboard from 'expo-clipboard'
+import { router, useScrollToTop } from 'expo-router'
+import { type ComponentProps, useRef, useState } from 'react'
+import {
+  Pressable,
+  ScrollView,
+  type ScrollViewInstance,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import { Artwork } from '@/components/artwork'
 import { Card, Section } from '@/components/card'
+import { QrCode, Scanner } from '@/components/friend-code'
 import { Problem, Skeleton } from '@/components/states'
-import { SITE_URL } from '@/lib/config'
+import { ApiError } from '@/lib/api'
 import { minutes } from '@/lib/format'
-import { useFriends, useInvite, useLeaderboard, useMe } from '@/lib/queries'
+import {
+  useAcceptRequest,
+  useCodePreview,
+  useDropRequest,
+  useFriendCode,
+  useFriends,
+  useLeaderboard,
+  useMe,
+  useRequests,
+  useSendRequest,
+} from '@/lib/queries'
 import type { Friend, LeaderRow } from '@/lib/types'
 import { colors, space } from '@/theme'
 
-// The web app's Friends tab (web/src/screens/Friends.tsx) on a phone. The invite goes out
-// through the phone's share sheet; the link opens the web app, so friends don't need this app.
+// The web app's Friends tab (web/src/screens/Friends.tsx) on a phone: your friend code and
+// its QR code, adding a friend by typing or scanning theirs, and requests to accept.
 
 const openFriend = (userId: string) =>
   router.push({ pathname: '/friend/[id]', params: { id: userId } })
 
-/** Your invite link, to send with the share sheet. Having the link is the approval. */
-function InviteCard({ first }: { first: boolean }) {
-  const invite = useInvite()
-  const link = invite.data ? `${SITE_URL}/add/${invite.data}` : null
-  const share = () => {
-    if (link) Share.share({ message: `Be my friend on Stats: ${link}`, url: link }).catch(() => {})
+/** Your friend code, big enough to read out, with a QR code for someone next to you. */
+function CodeCard({ first }: { first: boolean }) {
+  const code = useFriendCode()
+  const [copied, setCopied] = useState(false)
+  const [qr, setQr] = useState(false)
+  const copy = async () => {
+    if (!code.data) return
+    await Clipboard.setStringAsync(code.data)
+    setCopied(true)
+    setTimeout(() => setCopied(false), 2000)
   }
   return (
     <Card style={styles.invite}>
@@ -32,36 +57,227 @@ function InviteCard({ first }: { first: boolean }) {
           <Ionicons name="person-add" size={18} color={colors.accent} />
         </View>
         <View style={styles.flex}>
-          <Text style={styles.inviteTitle}>{first ? 'Add your first friend' : 'Invite a friend'}</Text>
+          <Text style={styles.inviteTitle}>{first ? 'Add your first friend' : 'Your friend code'}</Text>
           <Text style={styles.small}>
-            Send them your link. When they open it and tap Add, you’re friends: you’ll see each
-            other’s top 10s and this week’s minutes, and how your tastes compare.
+            Friends type it in, or scan it, to send you a request. You choose who to accept, then
+            you see each other’s top 10s, this week’s minutes and how your tastes compare.
           </Text>
         </View>
       </View>
-      {invite.isError ? (
-        <Problem error={invite.error} onRetry={() => invite.refetch()} />
+      {code.isError ? (
+        <Problem error={code.error} onRetry={() => code.refetch()} />
       ) : (
         <>
-          <Text style={styles.link} selectable numberOfLines={1}>
-            {link ?? 'Making your link…'}
-          </Text>
-          <Pressable
-            onPress={share}
-            disabled={!link}
-            accessibilityRole="button"
-            style={({ pressed }) => [styles.shareButton, pressed && styles.pressedButton]}
+          <Text
+            style={styles.code}
+            selectable
+            accessibilityLabel={code.data ? `Your friend code: ${code.data.split('').join(' ')}` : undefined}
           >
-            <Ionicons name="share-outline" size={18} color="#000" />
-            <Text style={styles.shareLabel}>Share invite link</Text>
-          </Pressable>
+            {code.data ?? '····-····'}
+          </Text>
+          <View style={styles.buttons}>
+            <Pressable
+              onPress={copy}
+              disabled={!code.data}
+              accessibilityRole="button"
+              style={({ pressed }) => [styles.shareButton, styles.grow, pressed && styles.pressedButton]}
+            >
+              <Ionicons name={copied ? 'checkmark' : 'copy-outline'} size={18} color="#000" />
+              <Text style={styles.shareLabel}>{copied ? 'Copied' : 'Copy'}</Text>
+            </Pressable>
+            <Pressable
+              onPress={() => setQr(!qr)}
+              disabled={!code.data}
+              accessibilityRole="button"
+              accessibilityState={{ expanded: qr }}
+              style={({ pressed }) => [styles.glassButton, styles.grow, pressed && styles.pressed]}
+            >
+              <Ionicons name="qr-code-outline" size={18} color={colors.text} />
+              <Text style={styles.glassLabel}>{qr ? 'Hide QR code' : 'Show QR code'}</Text>
+            </Pressable>
+          </View>
+          {qr && code.data && <QrCode code={code.data} size={220} />}
         </>
       )}
       <Text style={styles.tiny}>
-        Links last 14 days. Anyone with yours can add you, so reset it in Settings if it ends up
-        somewhere public.
+        A code only lets someone ask. If it ends up somewhere public, get a new one in Settings.
       </Text>
     </Card>
+  )
+}
+
+/** Type or scan a friend's code, see whose it is, then send them a request. */
+function AddCard() {
+  const [typed, setTyped] = useState('')
+  const [scanning, setScanning] = useState(false)
+  const preview = useCodePreview()
+  const send = useSendRequest()
+  const accept = useAcceptRequest()
+  const find = (code: string) => {
+    send.reset()
+    accept.reset()
+    if (code.trim()) preview.mutate(code.trim())
+  }
+  const scanned = (code: string) => {
+    setScanning(false)
+    setTyped(code)
+    find(code)
+  }
+  const who = preview.data
+  const notFound = preview.error instanceof ApiError && preview.error.status === 404
+  return (
+    <Card style={styles.invite}>
+      <Text style={styles.inviteTitle}>Add a friend</Text>
+      <TextInput
+        value={typed}
+        onChangeText={(t) => {
+          setTyped(t)
+          preview.reset()
+        }}
+        onSubmitEditing={() => find(typed)}
+        placeholder="ABCD-2345"
+        placeholderTextColor={colors.faint}
+        accessibilityLabel="Your friend's code"
+        autoCapitalize="characters"
+        autoCorrect={false}
+        autoComplete="off"
+        returnKeyType="search"
+        maxLength={20}
+        style={styles.input}
+      />
+      <View style={styles.buttons}>
+        <Pressable
+          onPress={() => find(typed)}
+          disabled={!typed.trim() || preview.isPending}
+          accessibilityRole="button"
+          style={({ pressed }) => [
+            styles.shareButton,
+            styles.grow,
+            (pressed || !typed.trim()) && styles.pressedButton,
+          ]}
+        >
+          <Ionicons name="search" size={18} color="#000" />
+          <Text style={styles.shareLabel}>{preview.isPending ? 'Finding…' : 'Find'}</Text>
+        </Pressable>
+        <Pressable
+          onPress={() => setScanning(true)}
+          accessibilityRole="button"
+          style={({ pressed }) => [styles.glassButton, styles.grow, pressed && styles.pressed]}
+        >
+          <Ionicons name="scan-outline" size={18} color={colors.text} />
+          <Text style={styles.glassLabel}>Scan</Text>
+        </Pressable>
+      </View>
+      <Scanner visible={scanning} onCode={scanned} onClose={() => setScanning(false)} />
+
+      {notFound && (
+        <Text style={styles.small}>No one has that code. Check it with your friend.</Text>
+      )}
+      {preview.isError && !notFound && <Problem error={preview.error} onRetry={() => find(typed)} />}
+      {who && (
+        <View style={styles.found}>
+          <Artwork name={who.display_name} size={44} round />
+          <Text style={[styles.strong, styles.flex]} numberOfLines={1}>
+            {who.is_you ? 'That’s your own code' : who.display_name}
+          </Text>
+          {who.is_you ? null : who.already_friends || accept.isSuccess ? (
+            <Text style={styles.done}>You’re friends</Text>
+          ) : who.requested_you ? (
+            <SmallButton
+              label="Accept"
+              icon="checkmark"
+              onPress={() => accept.mutate(who.user_id)}
+              disabled={accept.isPending}
+            />
+          ) : who.requested || send.isSuccess ? (
+            <Text style={styles.done}>Request sent</Text>
+          ) : (
+            <SmallButton
+              label={send.isPending ? 'Sending…' : 'Send request'}
+              icon="person-add-outline"
+              onPress={() => send.mutate(typed)}
+              disabled={send.isPending}
+            />
+          )}
+        </View>
+      )}
+      {send.isError && <Problem error={send.error} onRetry={() => send.mutate(typed)} />}
+    </Card>
+  )
+}
+
+function SmallButton({
+  label,
+  icon,
+  onPress,
+  disabled,
+  glass,
+}: {
+  label: string
+  icon?: ComponentProps<typeof Ionicons>['name']
+  onPress: () => void
+  disabled?: boolean
+  glass?: boolean
+}) {
+  return (
+    <Pressable
+      onPress={onPress}
+      disabled={disabled}
+      accessibilityRole="button"
+      style={({ pressed }) => [
+        styles.smallButton,
+        glass ? styles.smallGlass : styles.smallGreen,
+        (pressed || disabled) && styles.pressedButton,
+      ]}
+    >
+      {icon && <Ionicons name={icon} size={15} color={glass ? colors.text : '#000'} />}
+      <Text style={glass ? styles.smallGlassText : styles.smallGreenText}>{label}</Text>
+    </Pressable>
+  )
+}
+
+/** Requests waiting for you (accept or decline), and the ones you've sent (cancel). */
+function RequestsSection() {
+  const requests = useRequests()
+  const accept = useAcceptRequest()
+  const drop = useDropRequest()
+  const incoming = requests.data?.incoming ?? []
+  const outgoing = requests.data?.outgoing ?? []
+  if (!incoming.length && !outgoing.length) return null
+  const busy = accept.isPending || drop.isPending
+  return (
+    <Section title={incoming.length ? `Requests (${incoming.length})` : 'Requests'}>
+      <Card style={styles.list}>
+        {incoming.map((r) => (
+          <View key={r.user_id} style={styles.row}>
+            <Artwork name={r.display_name} size={40} round />
+            <View style={styles.flex}>
+              <Text style={styles.strong} numberOfLines={1}>
+                {r.display_name}
+              </Text>
+              <Text style={styles.small}>Wants to be friends</Text>
+            </View>
+            <SmallButton label="Accept" icon="checkmark" onPress={() => accept.mutate(r.user_id)} disabled={busy} />
+            <SmallButton label="Decline" glass onPress={() => drop.mutate(r.user_id)} disabled={busy} />
+          </View>
+        ))}
+        {outgoing.map((r) => (
+          <View key={r.user_id} style={[styles.row, styles.dim]}>
+            <Artwork name={r.display_name} size={40} round />
+            <View style={styles.flex}>
+              <Text style={styles.strong} numberOfLines={1}>
+                {r.display_name}
+              </Text>
+              <Text style={styles.small}>Waiting for them to accept</Text>
+            </View>
+            <SmallButton label="Cancel" glass onPress={() => drop.mutate(r.user_id)} disabled={busy} />
+          </View>
+        ))}
+        {(accept.isError || drop.isError) && (
+          <Text style={styles.error}>That didn’t work. Pull down and try again.</Text>
+        )}
+      </Card>
+    </Section>
   )
 }
 
@@ -139,18 +355,24 @@ function FriendItem({ friend }: { friend: Friend }) {
 }
 
 export default function Friends() {
+  // Tapping this tab again while you're on it scrolls back to the top.
+  const scroller = useRef<ScrollViewInstance>(null)
+  useScrollToTop(scroller)
   const insets = useSafeAreaInsets()
   const friends = useFriends()
   const none = friends.data?.length === 0
   return (
     <ScrollView
+      ref={scroller}
       style={styles.screen}
       contentContainerStyle={[styles.content, { paddingTop: insets.top + 12 }]}
     >
       <Text style={styles.title} accessibilityRole="header">
         Friends
       </Text>
-      <InviteCard first={none} />
+      <CodeCard first={none} />
+      <AddCard />
+      <RequestsSection />
       {friends.isError ? (
         <Problem error={friends.error} onRetry={() => friends.refetch()} />
       ) : !friends.data ? (
@@ -188,16 +410,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   inviteTitle: { color: colors.text, fontSize: 16, fontWeight: '700', marginBottom: 2 },
-  link: {
-    color: colors.muted,
-    fontSize: 13,
-    backgroundColor: colors.card,
-    borderColor: colors.border,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderRadius: 999,
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-  },
   shareButton: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -233,4 +445,66 @@ const styles = StyleSheet.create({
   small: { color: colors.muted, fontSize: 13 },
   tiny: { color: colors.faint, fontSize: 12 },
   note: { paddingHorizontal: 10, paddingVertical: 6 },
+  code: {
+    color: colors.text,
+    fontSize: 30,
+    fontWeight: '800',
+    letterSpacing: 4,
+    textAlign: 'center',
+    fontVariant: ['tabular-nums'],
+    paddingVertical: 10,
+    borderRadius: 16,
+    backgroundColor: colors.card,
+    borderColor: colors.border,
+    borderWidth: StyleSheet.hairlineWidth,
+    overflow: 'hidden',
+  },
+  buttons: { flexDirection: 'row', gap: 8 },
+  grow: { flex: 1 },
+  glassButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    borderRadius: 999,
+    paddingVertical: 12,
+    backgroundColor: colors.card,
+    borderColor: colors.border,
+    borderWidth: 1,
+  },
+  glassLabel: { color: colors.text, fontSize: 15, fontWeight: '700' },
+  input: {
+    color: colors.text,
+    fontSize: 18,
+    fontWeight: '700',
+    letterSpacing: 3,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    borderRadius: 999,
+    backgroundColor: colors.card,
+    borderColor: colors.border,
+    borderWidth: 1,
+  },
+  found: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    padding: 10,
+    borderRadius: 16,
+    backgroundColor: colors.card,
+  },
+  done: { color: colors.accent, fontSize: 14, fontWeight: '700' },
+  smallButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    borderRadius: 999,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+  },
+  smallGreen: { backgroundColor: colors.accent },
+  smallGreenText: { color: '#000', fontSize: 13, fontWeight: '700' },
+  smallGlass: { backgroundColor: colors.card, borderColor: colors.border, borderWidth: 1 },
+  smallGlassText: { color: colors.text, fontSize: 13, fontWeight: '700' },
+  error: { color: colors.danger, fontSize: 12, padding: 8 },
 })

@@ -1,13 +1,22 @@
+import { useScrollToTop } from 'expo-router'
 import Ionicons from '@expo/vector-icons/Ionicons'
-import { type ComponentProps, type ReactNode, useState } from 'react'
-import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
+import { type ComponentProps, type ReactNode, useRef, useState } from 'react'
+import {
+  Linking,
+  Pressable,
+  ScrollView,
+  type ScrollViewInstance,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import { Card, Section } from '@/components/card'
 import { Segmented } from '@/components/segmented'
 import { deleteAccount } from '@/lib/api'
 import { SITE_URL } from '@/lib/config'
-import { useMe, useResetInvite, useSetSharing } from '@/lib/queries'
+import { useMe, useResetCode, useSetSharing } from '@/lib/queries'
 import { logout, useSession } from '@/lib/session'
 import { CITIES, type TimeUnit, updateSettings, useSettings } from '@/lib/settings'
 import { colors, space } from '@/theme'
@@ -63,7 +72,7 @@ const openSite = (path: string) => () => Linking.openURL(`${SITE_URL}${path}`)
 function FriendsSettings() {
   const me = useMe()
   const sharing = useSetSharing()
-  const reset = useResetInvite()
+  const reset = useResetCode()
   // Show the change straight away; it goes back if saving fails.
   const share = sharing.isPending ? sharing.variables : (me.data?.share_with_friends ?? true)
   return (
@@ -86,12 +95,12 @@ function FriendsSettings() {
             ]}
           />
         </Row>
-        <Row label="Invite link" hint="Makes a new link. Links you've already sent stop working.">
+        <Row label="Friend code" hint="Gives you a new code. Your old one stops working.">
           {reset.isSuccess ? (
-            <Text style={styles.done}>New link made</Text>
+            <Text style={styles.done}>New code: {reset.data.code}</Text>
           ) : (
             <Button
-              title={reset.isPending ? 'Resetting…' : 'Reset my link'}
+              title={reset.isPending ? 'Resetting…' : 'New code'}
               icon="refresh"
               onPress={() => reset.mutate()}
               disabled={reset.isPending}
@@ -160,6 +169,9 @@ function DeleteAccount() {
 }
 
 export default function Settings() {
+  // Tapping this tab again while you're on it scrolls back to the top.
+  const scroller = useRef<ScrollViewInstance>(null)
+  useScrollToTop(scroller)
   const insets = useSafeAreaInsets()
   const settings = useSettings()
   const session = useSession()
@@ -168,6 +180,7 @@ export default function Settings() {
 
   return (
     <ScrollView
+      ref={scroller}
       style={styles.screen}
       contentContainerStyle={[styles.content, { paddingTop: insets.top + 12 }]}
     >
