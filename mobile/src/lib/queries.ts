@@ -163,7 +163,7 @@ function useFriendsChanged() {
   return () => client.invalidateQueries({ queryKey: ['friends'] })
 }
 
-// Friend codes and requests. Codes go in POST bodies, never URLs, like invite tokens did.
+// Friend codes and requests. Codes go in POST bodies, never URLs, so they stay out of request logs.
 
 export function useFriendCode() {
   return useQuery({

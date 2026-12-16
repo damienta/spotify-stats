@@ -233,7 +233,6 @@ const KIT = { user_id: 'demo-kit', display_name: 'Kit', minutes: 980, streak: 12
 const demoState = {
   share: true,
   friends: FRIENDS.map((f) => f.user_id),
-  invite: 'demo-invite',
   // Friend codes: yours, and any other valid code is Jo's. Kit has asked you already.
   code: 'K7QF-3MWP',
   incoming: [KIT.user_id] as string[],
@@ -304,9 +303,9 @@ function codes(path: string, method: string, body: { code?: string }): unknown {
   return { user_id: them, display_name: STRANGER.display_name, status: 'sent', sent }
 }
 
-function friends(path: string, method: string, body: { invite?: string }): unknown {
+function friends(path: string, method: string, body: { code?: string }): unknown {
   if (path.startsWith('/friends/code') || path.startsWith('/friends/requests')) {
-    return codes(path, method, body as { code?: string })
+    return codes(path, method, body)
   }
   const visible = (id: string) => {
     const f = person(id)
@@ -336,25 +335,6 @@ function friends(path: string, method: string, body: { invite?: string }): unkno
         .map((f) => ({ user_id: f.user_id, display_name: f.display_name, minutes: f.minutes, is_you: false })),
     ].sort((a, b) => b.minutes - a.minutes)
     return { leaderboard: rows.map((r, i) => ({ rank: i + 1, ...r })) }
-  }
-  if (path === '/friends/invite') return { invite: demoState.invite }
-  if (path === '/friends/invite/reset') {
-    demoState.invite = `demo-invite-${Date.now().toString(36)}`
-    return { invite: demoState.invite }
-  }
-  // In the demo, any link other than your own is from Jo.
-  if (path === '/friends/invite/preview') {
-    return {
-      display_name: body.invite === demoState.invite ? 'Demo listener' : STRANGER.display_name,
-      is_you: body.invite === demoState.invite,
-      already_friends: demoState.friends.includes(STRANGER.user_id),
-    }
-  }
-  if (path === '/friends' && method === 'POST') {
-    if (body.invite === demoState.invite) throw new ApiError(400, "that's your own invite link")
-    if (demoState.friends.includes(STRANGER.user_id)) throw new ApiError(409, "you're already friends")
-    demoState.friends.push(STRANGER.user_id)
-    return { user_id: STRANGER.user_id, display_name: STRANGER.display_name, since: new Date().toISOString() }
   }
   const [, , id, part] = path.split('/')
   if (method === 'DELETE') {
@@ -401,7 +381,7 @@ export async function demoApi(path: string, send?: { method: string; body?: unkn
     if (method === 'DELETE') return undefined
     return { user_id: 'demo', display_name: 'Demo listener', share_with_friends: demoState.share }
   }
-  if (url.pathname.startsWith('/friends')) return friends(url.pathname, method, (send?.body ?? {}) as { invite?: string })
+  if (url.pathname.startsWith('/friends')) return friends(url.pathname, method, (send?.body ?? {}) as { code?: string })
   if (url.pathname === '/me/now-playing') return { is_playing: true, progress_ms: 61_000, track: track(0) }
   if (url.pathname === '/me/recent') {
     const limit = Number(url.searchParams.get('limit') ?? 20)

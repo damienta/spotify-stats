@@ -248,12 +248,6 @@ export interface Requests {
   outgoing: FriendRequest[]
 }
 
-export interface InvitePreview {
-  display_name: string
-  is_you: boolean
-  already_friends: boolean
-}
-
 /** A top-list row as a friend sees it: what it is, never how much it was played. */
 export interface PublicRow {
   name: string

@@ -14,7 +14,6 @@ from typing import Any
 
 # Keeps the leaderboard to one BatchGetItem (100 keys) and the friends list short.
 MAX_FRIENDS = 50
-INVITE_TTL_S = 14 * 24 * 3600
 
 
 # Friend codes: 8 characters from Crockford's base 32 (no I, L, O or U, so nothing reads as

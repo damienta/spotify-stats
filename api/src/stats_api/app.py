@@ -18,10 +18,6 @@ GET /me/recent?limit=20                  recently played tracks, live from Spoti
 DELETE /me                               delete the account and every play and stat stored
 
 GET /friends                             my friends
-GET /friends/invite                      my invite token (the app makes it into a link)
-POST /friends/invite/reset               a new token; every old link stops working
-POST /friends/invite/preview {invite}    who a link is from, so the app can ask "Add Alice?"
-POST /friends {invite}                   accept a link: friends both ways
 GET /friends/code                        my friend code, e.g. ABCD-2345
 POST /friends/code/reset                 a new code; the old one stops working
 POST /friends/code/preview {code}        whose code it is, so the app can ask "Add Alice?"
@@ -58,11 +54,9 @@ from mangum import Mangum
 from pydantic import BaseModel, Field
 
 from stats_api.friends import (
-    INVITE_TTL_S,
     MAX_FRIENDS,
     MAX_PENDING,
     SHOWN,
-    AlreadyFriends,
     AlreadyRequested,
     FriendsTable,
     NoRequest,
@@ -577,71 +571,6 @@ def delete_me(
 
 
 # Friends. Who "I" am always comes from the session token, never from the request body.
-
-
-class Invite(BaseModel):
-    # Tokens are a couple of hundred characters; the cap stops anyone posting megabytes.
-    invite: str = Field(min_length=1, max_length=1000)
-
-
-def _invite_token(settings: Settings, user_id: str, nonce: str) -> dict[str, str]:
-    token = sign(settings.session_secret, {"sub": user_id, "n": nonce}, "invite", INVITE_TTL_S)
-    return {"invite": token}
-
-
-def _inviter(settings: Settings, users: UsersTable, invite: str) -> User:
-    """Who sent a link. Forged, expired and reset links, and links from deleted accounts, all
-    give the same 404, so a link reveals nothing unless it's live."""
-    try:
-        claims = verify(settings.session_secret, invite, "invite")
-    except InvalidToken:
-        raise HTTPException(404, "this invite link isn't valid any more") from None
-    inviter = users.get(str(claims.get("sub", "")))
-    if inviter is None or not inviter.invite_nonce or claims.get("n") != inviter.invite_nonce:
-        raise HTTPException(404, "this invite link isn't valid any more")
-    return inviter
-
-
-@app.get("/friends/invite")
-def get_invite(user_id: UserIdDep, settings: SettingsDep, users: UsersDep) -> dict[str, str]:
-    return _invite_token(settings, user_id, users.invite_nonce(user_id))
-
-
-@app.post("/friends/invite/reset")
-def reset_invite(user_id: UserIdDep, settings: SettingsDep, users: UsersDep) -> dict[str, str]:
-    return _invite_token(settings, user_id, users.invite_nonce(user_id, reset=True))
-
-
-# POST rather than GET /friends/invite/{invite}: the token stays out of URLs, and so out of
-# any request logs (the Ticketmaster key once leaked through logged URLs).
-@app.post("/friends/invite/preview")
-def preview_invite(
-    user_id: UserIdDep, settings: SettingsDep, users: UsersDep, friends: FriendsDep, body: Invite
-) -> dict[str, Any]:
-    inviter = _inviter(settings, users, body.invite)
-    return {
-        "display_name": inviter.display_name,
-        "is_you": inviter.user_id == user_id,
-        "already_friends": friends.get(user_id, inviter.user_id) is not None,
-    }
-
-
-@app.post("/friends", status_code=201)
-def accept_invite(
-    user_id: UserIdDep, settings: SettingsDep, users: UsersDep, friends: FriendsDep, body: Invite
-) -> dict[str, Any]:
-    inviter = _inviter(settings, users, body.invite)
-    if inviter.user_id == user_id:
-        raise HTTPException(400, "that's your own invite link")
-    if friends.get(user_id, inviter.user_id) is not None:
-        raise HTTPException(409, "you're already friends")
-    if max(friends.count(user_id), friends.count(inviter.user_id)) >= MAX_FRIENDS:
-        raise HTTPException(422, f"friends are limited to {MAX_FRIENDS} each")
-    try:
-        since = friends.add(user_id, inviter.user_id)
-    except AlreadyFriends:
-        raise HTTPException(409, "you're already friends") from None
-    return {"user_id": inviter.user_id, "display_name": inviter.display_name, "since": since}
 
 
 # Friend codes and requests. A code is a name, not a key: anyone it's passed to can send a
