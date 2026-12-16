@@ -4,6 +4,7 @@ import { router, useScrollToTop } from 'expo-router'
 import { type ComponentProps, useRef, useState } from 'react'
 import {
   Pressable,
+  RefreshControl,
   ScrollView,
   type ScrollViewInstance,
   StyleSheet,
@@ -31,6 +32,7 @@ import {
   useSendRequest,
 } from '@/lib/queries'
 import type { Friend, LeaderRow } from '@/lib/types'
+import { useRefresh } from '@/lib/refresh'
 import { colors, space } from '@/theme'
 
 // The web app's Friends tab (web/src/screens/Friends.tsx) on a phone: your friend code and
@@ -358,12 +360,16 @@ export default function Friends() {
   // Tapping this tab again while you're on it scrolls back to the top.
   const scroller = useRef<ScrollViewInstance>(null)
   useScrollToTop(scroller)
+  const { refreshing, refresh } = useRefresh()
   const insets = useSafeAreaInsets()
   const friends = useFriends()
   const none = friends.data?.length === 0
   return (
     <ScrollView
       ref={scroller}
+      refreshControl={
+        <RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.accent} />
+      }
       style={styles.screen}
       contentContainerStyle={[styles.content, { paddingTop: insets.top + 12 }]}
     >

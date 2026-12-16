@@ -52,6 +52,7 @@ export default function RootLayout() {
             <Stack.Screen name="artist/[name]" />
             <Stack.Screen name="album/[artist]/[name]" />
             <Stack.Screen name="song/[artist]/[name]" />
+            <Stack.Screen name="import" />
           </Stack.Protected>
         </Stack>
       </ThemeProvider>

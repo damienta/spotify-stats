@@ -1,12 +1,15 @@
 // Display settings, saved on the phone (the keychain store; localStorage in Expo's web build),
 // with the web app's defaults. Text size isn't here: the phone's own text size setting already
-// scales the app.
+// scales the app. High contrast is read once at start-up (`savedContrast`), because the theme's
+// colours are fixed when the app loads; changing it reloads the app.
 
+import { reloadAppAsync } from 'expo'
 import * as SecureStore from 'expo-secure-store'
 import { useSyncExternalStore } from 'react'
 import { Platform } from 'react-native'
 
 export type TimeUnit = 'minutes' | 'hours'
+export type Contrast = 'normal' | 'high'
 
 /** Where Gigs looks first, as on the web. ANYWHERE lists every UK date. */
 export const ANYWHERE = 'Anywhere in the UK'
@@ -19,10 +22,11 @@ export const CITIES = [
 export interface Settings {
   time: TimeUnit
   city: string
+  contrast: Contrast
 }
 
 const KEY = 'spotify-stats.settings'
-const DEFAULTS: Settings = { time: 'minutes', city: 'London' }
+const DEFAULTS: Settings = { time: 'minutes', city: 'London', contrast: 'normal' }
 
 let current: Settings = DEFAULTS
 const listeners = new Set<() => void>()
@@ -41,6 +45,23 @@ const store = {
 function set(next: Settings) {
   current = next
   listeners.forEach((l) => l())
+}
+
+/** Whether high contrast was saved, read straight away (before the theme is built). */
+export function savedContrast(): Contrast {
+  try {
+    const raw = Platform.OS === 'web' ? localStorage.getItem(KEY) : SecureStore.getItem(KEY)
+    return JSON.parse(raw ?? '{}').contrast === 'high' ? 'high' : 'normal'
+  } catch {
+    return 'normal'
+  }
+}
+
+/** Saves the contrast, then reloads the app so every screen picks up the new colours. */
+export async function setContrast(contrast: Contrast) {
+  updateSettings({ contrast })
+  await store.put(JSON.stringify(current)).catch(() => undefined)
+  await reloadAppAsync('contrast changed').catch(() => undefined)
 }
 
 /** Read the saved settings once, when the app starts. */

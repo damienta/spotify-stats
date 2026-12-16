@@ -2,6 +2,7 @@ import { useScrollToTop } from 'expo-router'
 import { useRef } from 'react'
 import {
   Pressable,
+  RefreshControl,
   ScrollView,
   type ScrollViewInstance,
   StyleSheet,
@@ -21,6 +22,7 @@ import { fillPeriod } from '@/lib/periods'
 import { useMe, useRecent, useStat } from '@/lib/queries'
 import type { Period, TopRow, Totals } from '@/lib/types'
 import { useSettings } from '@/lib/settings'
+import { useRefresh } from '@/lib/refresh'
 import { colors, space } from '@/theme'
 
 
@@ -183,10 +185,14 @@ export default function Home() {
   // Tapping this tab again while you're on it scrolls back to the top.
   const scroller = useRef<ScrollViewInstance>(null)
   useScrollToTop(scroller)
+  const { refreshing, refresh } = useRefresh()
   const insets = useSafeAreaInsets()
   return (
     <ScrollView
       ref={scroller}
+      refreshControl={
+        <RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.accent} />
+      }
       style={styles.screen}
       contentContainerStyle={[styles.content, { paddingTop: insets.top + 12 }]}
     >
