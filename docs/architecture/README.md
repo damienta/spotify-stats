@@ -85,9 +85,9 @@ the plays are read, using `listen_id` (ADR 0003).
 
 | Table | Key | Holds |
 |---|---|---|
-| `spotify-stats-users` | `user_id` | Display name, Spotify access and refresh tokens, `cursor_ms` (newest stored play), `share_with_friends`, `invite_nonce` |
+| `spotify-stats-users` | `user_id` | Display name, Spotify access and refresh tokens, `cursor_ms` (newest stored play), `share_with_friends` |
 | `spotify-stats-stats` | `user_id` + `stat_name` | One finished answer per item, such as `top_artists#4_weeks`, as JSON |
-| `spotify-stats-friends` | `user_id` + `friend_id` | One item per direction of a friendship (`since`); both written and deleted in one transaction |
+| `spotify-stats-friends` | `user_id` + `friend_id` | One item per direction of a friendship (`since`), written and deleted in one transaction. Also friend codes (`code#<CODE>` → owner, `codeof#<user>` → code) and requests (`in#<to>`/`<from>`, `out#<from>`/`<to>`) |
 
 ### SSM Parameter Store
 
@@ -158,9 +158,11 @@ Spotify live.
 | `GET /me/stats/concerts` | Your top artists with UK dates (built hourly from Ticketmaster) |
 | `DELETE /me` | Deletes the account: user record, every friendship (both ways), every stat document, every S3 file of plays |
 | `GET /friends` | Your friends; minutes this week only for those who share |
-| `GET /friends/invite`, `POST /friends/invite/reset` | Your signed invite token (14 days); reset kills every old link |
-| `POST /friends/invite/preview` | Who a link is from, so the app can ask "Add Alice?" |
-| `POST /friends` | Accept a link: friends both ways (400 own link, 404 dead link, 409 already, 422 over 50) |
+| `GET /friends/code`, `POST /friends/code/reset` | Your friend code (ABCD-2345); reset makes the old one find nobody |
+| `POST /friends/code/preview` | Whose code it is, so the app can ask "Add Alice?" |
+| `POST /friends/requests` | Ask the code's owner (400 own code, 404 unknown, 409 already, 422 over the caps); friends at once if they'd asked you |
+| `GET /friends/requests` | Requests waiting for you, and ones you've sent |
+| `POST /friends/requests/{id}/accept`, `DELETE /friends/requests/{id}` | Accept (friends both ways), or decline / cancel |
 | `DELETE /friends/{id}` | Remove a friend, both ways |
 | `GET /friends/{id}/summary` | Their top 10s (what, not how much), minutes this week, streak |
 | `GET /friends/{id}/compare` | Taste match %, artists you both love, theirs new to you |

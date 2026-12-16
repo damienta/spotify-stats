@@ -7,7 +7,7 @@ import { Skeleton } from './components/States'
 import { finishLogin, getToken } from './lib/api'
 import { type AlbumKey, OpenAlbum, albumInPath, albumPath } from './lib/album'
 import { OpenArtist, artistInPath, artistPath } from './lib/artist'
-import { OpenFriend, forgetInvite, friendInPath, friendPath, startInvite } from './lib/friends'
+import { OpenFriend, dropOldInvite, friendInPath, friendPath } from './lib/friends'
 import { fadeTransition } from './lib/motion'
 import { useSettings } from './lib/settings'
 import { OpenTrack, type TrackKey, trackInPath, trackPath } from './lib/track'
@@ -32,17 +32,14 @@ const Album = lazy(() => import('./screens/Album').then((m) => ({ default: m.Alb
 const Track = lazy(() => import('./screens/Track').then((m) => ({ default: m.Track })))
 const Friends = lazy(() => import('./screens/Friends').then((m) => ({ default: m.Friends })))
 const Friend = lazy(() => import('./screens/Friend').then((m) => ({ default: m.Friend })))
-const AddFriend = lazy(() =>
-  import('./screens/AddFriend').then((m) => ({ default: m.AddFriend })),
-)
 
 const TAB_KEY = 'spotify-stats.tab'
 const IMPORT_PATH = '/import'
 const RECENT_PATH = '/recent'
 // Runs once, before the first render: picks up ?token= after "Log in with Spotify".
 const loginError = finishLogin()
-// Then an invite from /add/<invite>, or one saved before going to log in.
-const pendingInvite = startInvite()
+// Old invite links (/add/...) just open the app.
+dropOldInvite()
 
 // The app puts the scroll back itself: the browser would do it the moment Back is pressed,
 // while the old page is still fading out, so the page jumped about before the new one showed.
@@ -84,7 +81,6 @@ export function App() {
   const [track, setTrack] = useState<TrackKey | null>(() => trackInPath())
   // A friend's page works the same way at /friend/<id>; an artist page can open over it.
   const [friend, setFriend] = useState<string | null>(() => friendInPath())
-  const [invite, setInvite] = useState<string | null>(pendingInvite)
   // The history import page, at /import, opened from Settings.
   const [importing, setImporting] = useState(() => window.location.pathname === IMPORT_PATH)
   // Everything you played lately, at /recent, opened from Home.
@@ -147,7 +143,7 @@ export function App() {
   if (!getToken()) {
     return (
       <Suspense fallback={null}>
-        <Login error={loginError} invited={invite !== null} />
+        <Login error={loginError} />
       </Suspense>
     )
   }
@@ -233,16 +229,7 @@ export function App() {
     }
   }
 
-  // Done with an invite, added or not: forget it so it doesn't come back on the next load.
-  const finishInvite = () => {
-    forgetInvite()
-    setInvite(null)
-    go('friends')
-  }
-
-  const view = invite
-    ? 'invite'
-    : importing
+  const view = importing
       ? 'import'
     : track
       ? `track:${track.artist}/${track.name}`
@@ -255,9 +242,7 @@ export function App() {
           : recent
             ? 'recent'
             : tab
-  const screen = invite ? (
-    <AddFriend invite={invite} onDone={finishInvite} />
-  ) : importing ? (
+  const screen = importing ? (
     <Import />
   ) : track ? (
     <Track track={track} />
@@ -299,7 +284,7 @@ export function App() {
             tab={tab}
             onChange={go}
             onBack={
-              invite ? undefined : importing ? closeImport : track ? closeTrack : album ? closeAlbum : artist ? closeArtist : friend ? closeFriend : recent ? closeRecent : undefined
+              importing ? closeImport : track ? closeTrack : album ? closeAlbum : artist ? closeArtist : friend ? closeFriend : recent ? closeRecent : undefined
             }
           />
           <main

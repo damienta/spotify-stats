@@ -9,7 +9,6 @@ import type {
   Friend,
   FriendSummary,
   CodePreview,
-  InvitePreview,
   Requests,
   LeaderRow,
   Me,
@@ -130,26 +129,7 @@ export function useLeaderboard() {
   })
 }
 
-export function useInvite() {
-  return useQuery({
-    queryKey: ['friends', 'invite'],
-    queryFn: () => api<{ invite: string }>('/friends/invite').then((r) => r.invite),
-    retry,
-    staleTime: Infinity,
-  })
-}
-
-export function useInvitePreview(invite: string | null) {
-  return useQuery({
-    queryKey: ['friends', 'preview', invite],
-    queryFn: () =>
-      api<InvitePreview>('/friends/invite/preview', { method: 'POST', body: { invite } }),
-    enabled: invite !== null,
-    retry,
-  })
-}
-
-// Friend codes and requests. Codes go in POST bodies, never URLs, like invite tokens did.
+// Friend codes and requests. Codes go in POST bodies, never URLs, so they stay out of request logs.
 
 export function useFriendCode() {
   return useQuery({
@@ -243,32 +223,12 @@ function useFriendsChanged() {
   return () => client.invalidateQueries({ queryKey: ['friends'] })
 }
 
-export function useAcceptInvite() {
-  const changed = useFriendsChanged()
-  return useMutation({
-    mutationFn: (invite: string) =>
-      api<{ user_id: string; display_name: string }>('/friends', {
-        method: 'POST',
-        body: { invite },
-      }),
-    onSuccess: changed,
-  })
-}
-
 export function useRemoveFriend() {
   const changed = useFriendsChanged()
   return useMutation({
     mutationFn: (userId: string) =>
       api<void>(`/friends/${encodeURIComponent(userId)}`, { method: 'DELETE' }),
     onSuccess: changed,
-  })
-}
-
-export function useResetInvite() {
-  const client = useQueryClient()
-  return useMutation({
-    mutationFn: () => api<{ invite: string }>('/friends/invite/reset', { method: 'POST' }),
-    onSuccess: (r) => client.setQueryData(['friends', 'invite'], r.invite),
   })
 }
 

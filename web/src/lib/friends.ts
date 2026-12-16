@@ -6,8 +6,6 @@ export const OpenFriend = createContext<(userId: string) => void>(() => {})
 export const useOpenFriend = () => useContext(OpenFriend)
 
 const FRIEND = '/friend/'
-const ADD = '/add/'
-const PENDING_KEY = 'spotify-stats.invite'
 
 /** The friend in the address bar (/friend/<id>), if any. */
 export function friendInPath(path = window.location.pathname): string | null {
@@ -21,32 +19,16 @@ export function friendInPath(path = window.location.pathname): string | null {
 
 export const friendPath = (userId: string) => FRIEND + encodeURIComponent(userId)
 
-/** The link to send a friend. Built here, not by the API, so it points at whichever site
- * you're on: the real one, a preview deployment or localhost. */
-export const inviteLink = (invite: string) => `${window.location.origin}${ADD}${invite}`
-
 /**
- * Picks up an invite from /add/<invite>, or one saved before logging in. Runs once, before
- * the first render (like finishLogin). The invite goes in sessionStorage so it survives the
- * trip to Spotify's login and back in this tab, and the address bar goes back to /.
+ * Old invite links (/add/<token>) no longer do anything: friends are added by code now. Send
+ * anyone who opens one to the app, and clear an invite saved before logging in. Runs once,
+ * before the first render.
  */
-export function startInvite(): string | null {
+export function dropOldInvite() {
   try {
-    const path = window.location.pathname
-    if (path.startsWith(ADD) && path.length > ADD.length) {
-      sessionStorage.setItem(PENDING_KEY, decodeURIComponent(path.slice(ADD.length)))
-      window.history.replaceState(null, '', '/')
-    }
-    return sessionStorage.getItem(PENDING_KEY)
+    if (window.location.pathname.startsWith('/add/')) window.history.replaceState(null, '', '/')
+    sessionStorage.removeItem('spotify-stats.invite')
   } catch {
-    return null
-  }
-}
-
-export function forgetInvite() {
-  try {
-    sessionStorage.removeItem(PENDING_KEY)
-  } catch {
-    // Nothing to forget.
+    // Nothing to drop.
   }
 }

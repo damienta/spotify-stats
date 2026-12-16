@@ -34,8 +34,9 @@ export function Privacy() {
 
       <Part title="Friends">
         <p>
-          You only have friends if you add them: by opening someone's invite link and tapping Add,
-          or by someone opening yours. Once you're friends, each of you can see the other's:
+          You only have friends if you both agree: someone types or scans your friend code and
+          sends a request, and you accept it (or the other way round). Once you're friends, each
+          of you can see the other's:
         </p>
         <ul className="list-disc space-y-1 pl-5">
           <li>display name;</li>
@@ -49,8 +50,9 @@ export function Privacy() {
         <p>
           Friends never see your full history, recent plays, listening times or anything else.
           Turn off <strong className="text-white">Share my summary with friends</strong> in Settings
-          to hide all of it, remove a friend at any time, and reset your invite link to stop old
-          links working. Nobody else can find you or tell whether you use Stats.
+          to hide all of it, remove a friend at any time, and get a new friend code in Settings to
+          stop your old one working. Someone with your code sees only your display name until you
+          accept them; nobody can search for you.
         </p>
       </Part>
 
