@@ -5,6 +5,7 @@ from datetime import UTC, datetime, timedelta
 import boto3
 from boto3.dynamodb.conditions import Key
 
+from stats_jobs.catalog import Catalog
 from stats_jobs.job import BUILD_MARKER, compacted_key, run_user
 
 NOW = datetime(2026, 10, 25, 12, 0, tzinfo=UTC)
@@ -44,7 +45,7 @@ def stat(name):
     return json.loads(item["data"]) if "data" in item else item
 
 
-def run(workdir, now=NOW, force=False):
+def run(workdir, now=NOW, force=False, catalog=None):
     workdir.mkdir(parents=True, exist_ok=True)
     return run_user(
         "u1",
@@ -54,6 +55,7 @@ def run(workdir, now=NOW, force=False):
         workdir=workdir,
         now=now,
         force=force,
+        catalog=catalog,
     )
 
 
@@ -94,6 +96,26 @@ def test_unchanged_listens_are_skipped_until_the_next_day(aws, tmp_path):
     assert not run(tmp_path / "f", force=True).skipped
     assert not run(tmp_path / "3", now=NOW + timedelta(days=1)).skipped
     assert stat(BUILD_MARKER)["built_on"] == "2026-10-26"
+
+
+def test_unchanged_listens_are_rebuilt_while_pictures_are_waiting(aws, tmp_path):
+    put_jsonl(EXPORT, [listen(1, "export", "2026-10-01T10:00:00Z")])
+    spotify = {
+        "external_urls": {"spotify": "https://open.spotify.com/track/t1"},
+        "album": {"external_urls": {}, "images": []},
+        "artists": [],
+    }
+
+    run(tmp_path / "1", catalog=Catalog(lambda path: spotify, budget=0))
+    assert stat(BUILD_MARKER)["pictures_waiting"] is True
+
+    # Spotify has asked us to wait: no point rebuilding yet.
+    paused = Catalog(lambda path: spotify, paused_until=float("inf"))
+    assert run(tmp_path / "2", catalog=paused).skipped
+
+    assert not run(tmp_path / "3", catalog=Catalog(lambda path: spotify)).skipped
+    assert stat(BUILD_MARKER)["pictures_waiting"] is False
+    assert run(tmp_path / "4", catalog=Catalog(lambda path: spotify)).skipped
 
 
 def test_users_without_listens_are_skipped(aws, tmp_path):
