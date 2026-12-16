@@ -1,6 +1,7 @@
 import { Image } from 'expo-image'
 import { StyleSheet, Text, View } from 'react-native'
 
+import { type Find, usePicture } from '@/lib/pictures'
 import { colors, radius } from '@/theme'
 
 const initials = (name: string) =>
@@ -13,18 +14,23 @@ const initials = (name: string) =>
 /**
  * A cover or artist photo from Spotify's image servers, cached on the phone by expo-image.
  * Without a picture (demo mode, or not looked up yet) it shows initials, like the web app.
+ * With `find`, a row the hourly job hasn't pictured yet asks for its picture (lib/pictures).
  */
 export function Artwork({
   src,
   name,
   size,
   round,
+  find,
 }: {
   src?: string | null
   name: string
   size: number
   round?: boolean
+  find?: Find
 }) {
+  const found = usePicture(find, src, true)
+  src = src || found.data?.image
   const shape = { width: size, height: size, borderRadius: round ? size / 2 : radius.art }
   if (src) {
     return <Image source={src} style={shape} contentFit="cover" transition={200} accessible={false} />

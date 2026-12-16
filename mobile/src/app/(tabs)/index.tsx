@@ -15,6 +15,7 @@ import { Card, Section } from '@/components/card'
 import { MinutesChart } from '@/components/minutes-chart'
 import { NowPlayingCard } from '@/components/now-playing-card'
 import { Problem, Skeleton } from '@/components/states'
+import { findFor } from '@/lib/pictures'
 import { ago, count, greeting, listened, timeTile } from '@/lib/format'
 import { openArtist, openTrack, openUrl, useSongPages } from '@/lib/open'
 import { fillPeriod } from '@/lib/periods'
@@ -58,7 +59,15 @@ function TodayTop({ label, row, round }: { label: string; row?: TopRow; round?: 
   return (
     <Card style={styles.todayTop}>
       <Pressable onPress={onPress} disabled={!onPress} style={styles.rowLine}>
-        {row && <Artwork src={row.image} name={row.name} size={52} round={round} />}
+        {row && (
+          <Artwork
+            src={row.image}
+            name={row.name}
+            find={findFor(round ? 'artist' : 'track', row, row.name)}
+            size={52}
+            round={round}
+          />
+        )}
         <View style={styles.flex}>
           <Text style={styles.small}>{label}</Text>
           <Text style={styles.strong} numberOfLines={1}>
@@ -164,7 +173,7 @@ function TopArtists() {
           {top.data
             ? top.data.slice(0, 10).map((a) => (
                 <Pressable key={a.name} onPress={() => openArtist(a.name)} style={styles.artist}>
-                  <Artwork src={a.image} name={a.name} size={104} round />
+                  <Artwork src={a.image} name={a.name} find={findFor('artist', a, a.name)} size={104} round />
                   <Text style={[styles.strong, styles.center]} numberOfLines={1}>
                     {a.name}
                   </Text>

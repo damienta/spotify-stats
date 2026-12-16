@@ -5,6 +5,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native'
 import { Artwork } from '@/components/artwork'
 import { Card, Section } from '@/components/card'
 import { DetailScreen, Hero, History, TrackList, Tiles, detailStyles } from '@/components/detail'
+import { findFor } from '@/lib/pictures'
 import { count, gigDate, listened, timeTile } from '@/lib/format'
 import { shortLabel, ticketState } from '@/lib/gigs'
 import { openAlbum, openUrl, songPress } from '@/lib/open'
@@ -29,7 +30,7 @@ function Albums({ artist, albums }: { artist: string; albums: AlbumRow[] }) {
             disabled={!a.page && !a.url}
             style={({ pressed }) => [styles.album, pressed && styles.dim]}
           >
-            <Artwork src={a.image} name={a.name} size={156} />
+            <Artwork src={a.image} name={a.name} find={findFor('album', a, a.name)} size={156} />
             <Text style={detailStyles.strong} numberOfLines={1}>
               {a.name}
             </Text>
@@ -86,7 +87,15 @@ function Page({ page }: { page: ArtistPage }) {
   const time = timeTile(page.minutes, unit)
   return (
     <View style={detailStyles.page}>
-      <Hero kind="Artist" name={page.name} image={page.image} round ranks={page.ranks} url={page.url} />
+      <Hero
+        kind="Artist"
+        name={page.name}
+        image={page.image}
+        find={findFor('artist', page, page.name)}
+        round
+        ranks={page.ranks}
+        url={page.url}
+      />
       <Tiles
         tiles={[
           time,

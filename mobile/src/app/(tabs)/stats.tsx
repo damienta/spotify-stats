@@ -19,6 +19,7 @@ import { ListeningClock } from '@/components/listening-clock'
 import { MinutesChart } from '@/components/minutes-chart'
 import { Segmented } from '@/components/segmented'
 import { Problem, Skeleton } from '@/components/states'
+import { type Find, findFor } from '@/lib/pictures'
 import { count, listened, listenedOther, minutes, percent } from '@/lib/format'
 import { openArtist, openTrack, openUrl, useSongPages } from '@/lib/open'
 import { fillPeriod, GRAIN_STAT, type PeriodName } from '@/lib/periods'
@@ -134,7 +135,15 @@ function Favourite({ label, row, round }: { label: string; row?: TopRow; round?:
   return (
     <Card style={styles.flush}>
       <Pressable onPress={onPress} disabled={!onPress} style={styles.favourite}>
-        {row && <Artwork src={row.image} name={row.name} size={56} round={round} />}
+        {row && (
+          <Artwork
+            src={row.image}
+            name={row.name}
+            find={findFor(round ? 'artist' : 'track', row, row.name)}
+            size={56}
+            round={round}
+          />
+        )}
         <View style={styles.flex}>
           <Text style={styles.small}>{label}</Text>
           <Text style={styles.favouriteName} numberOfLines={1}>
@@ -210,6 +219,7 @@ function ListRow({
   subtitle,
   right,
   image,
+  find,
   round,
   onPress,
   accent,
@@ -218,6 +228,7 @@ function ListRow({
   subtitle: string
   right: string
   image?: string | null
+  find?: Find
   round?: boolean
   onPress?: () => void
   accent?: boolean
@@ -228,7 +239,7 @@ function ListRow({
       disabled={!onPress}
       style={({ pressed }) => [styles.listRow, pressed && styles.pressed]}
     >
-      <Artwork src={image} name={title} size={44} round={round} />
+      <Artwork src={image} name={title} find={find} size={44} round={round} />
       <View style={styles.flex}>
         <Text style={styles.strong} numberOfLines={1}>
           {title}
@@ -260,6 +271,7 @@ function Lists({ period }: { period: PeriodName }) {
                   subtitle={`${r.artist_name} · ${r.day}`}
                   right={`${r.streams}×`}
                   image={r.image}
+                  find={findFor('track', r, r.track_name)}
                   onPress={
                     hasPage(r.track_name, r.artist_name)
                       ? () => openTrack(r.track_name, r.artist_name)
@@ -285,6 +297,7 @@ function Lists({ period }: { period: PeriodName }) {
                   subtitle={`First heard ${d.first_played}`}
                   right={minutes(d.minutes)}
                   image={d.image}
+                  find={findFor('artist', d, d.artist_name)}
                   onPress={openUrl(d.url)}
                   round
                 />

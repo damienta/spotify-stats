@@ -11,6 +11,7 @@ import {
   longDate,
   pct,
 } from '@/components/detail'
+import { findFor } from '@/lib/pictures'
 import { count, timeTile } from '@/lib/format'
 import { openAlbum, openArtist } from '@/lib/open'
 import { useTrack } from '@/lib/queries'
@@ -41,6 +42,7 @@ function Page({ page }: { page: TrackPage }) {
         kind="Song"
         name={page.name}
         image={page.image}
+        find={findFor('track', page, page.name)}
         links={links}
         ranks={page.ranks}
         url={page.url}
