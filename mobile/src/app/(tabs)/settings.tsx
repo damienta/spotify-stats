@@ -1,4 +1,4 @@
-import { useScrollToTop } from 'expo-router'
+import { router, useScrollToTop } from 'expo-router'
 import Ionicons from '@expo/vector-icons/Ionicons'
 import { type ComponentProps, type ReactNode, useRef, useState } from 'react'
 import {
@@ -18,12 +18,18 @@ import { deleteAccount } from '@/lib/api'
 import { SITE_URL } from '@/lib/config'
 import { useMe, useResetCode, useSetSharing } from '@/lib/queries'
 import { logout, useSession } from '@/lib/session'
-import { CITIES, type TimeUnit, updateSettings, useSettings } from '@/lib/settings'
+import {
+  CITIES,
+  type Contrast,
+  setContrast,
+  type TimeUnit,
+  updateSettings,
+  useSettings,
+} from '@/lib/settings'
 import { colors, space } from '@/theme'
 
 // The web app's Settings (web/src/screens/Settings.tsx), less what the phone does itself:
 // text size follows the phone's own setting, and reduced motion follows the phone's too.
-// Importing your history is on the website for now, so that opens it.
 
 type IconName = ComponentProps<typeof Ionicons>['name']
 
@@ -218,6 +224,19 @@ export default function Settings() {
               })}
             </View>
           </Row>
+          <Row
+            label="High contrast"
+            hint="Brighter grey text and borders. The app reloads to apply it."
+          >
+            <Segmented<Contrast>
+              value={settings.contrast}
+              onChange={(contrast) => setContrast(contrast)}
+              options={[
+                { value: 'normal', label: 'Off' },
+                { value: 'high', label: 'On' },
+              ]}
+            />
+          </Row>
           <Text style={styles.hint}>
             Text size and reduced motion follow your phone’s own settings.
           </Text>
@@ -226,13 +245,13 @@ export default function Settings() {
 
       <FriendsSettings />
 
-      <Section title="On the website">
+      <Section title="Listening history">
         <Card style={styles.card}>
           <Row
             label="Import your history"
             hint="Add every year from your Spotify export, not only what the app has seen."
           >
-            <Button title="Open import" icon="open-outline" onPress={openSite('/import')} />
+            <Button title="Import" icon="cloud-upload-outline" onPress={() => router.push('/import')} />
           </Row>
         </Card>
       </Section>

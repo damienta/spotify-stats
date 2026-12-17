@@ -3,6 +3,7 @@ import Ionicons from '@expo/vector-icons/Ionicons'
 import { useRef, useState } from 'react'
 import {
   Pressable,
+  RefreshControl,
   ScrollView,
   type ScrollViewInstance,
   StyleSheet,
@@ -21,6 +22,7 @@ import { PAGES_FROM_EACH, openAlbum, openArtist, openTrack, openUrl } from '@/li
 import { useStat } from '@/lib/queries'
 import type { TopRow } from '@/lib/types'
 import { useSettings } from '@/lib/settings'
+import { useRefresh } from '@/lib/refresh'
 import { colors, space } from '@/theme'
 
 // Layout T1: the web app's Top screen (web/src/screens/Top.tsx) on a phone.
@@ -172,12 +174,16 @@ export default function Top() {
   // Tapping this tab again while you're on it scrolls back to the top.
   const scroller = useRef<ScrollViewInstance>(null)
   useScrollToTop(scroller)
+  const { refreshing, refresh } = useRefresh()
   const insets = useSafeAreaInsets()
   const [kind, setKind] = useState<Kind>('tracks')
   const [range, setRange] = useState<Range>('4_weeks')
   return (
     <ScrollView
       ref={scroller}
+      refreshControl={
+        <RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.accent} />
+      }
       style={styles.screen}
       contentContainerStyle={[styles.content, { paddingTop: insets.top + 12 }]}
     >
