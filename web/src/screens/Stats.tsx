@@ -12,6 +12,7 @@ import { Button } from '@/components/ui/button'
 import { Problem, Skeleton } from '@/components/States'
 import { MaybeLink } from '@/components/MaybeLink'
 import { Minutes } from '@/components/Minutes'
+import { findFor } from '@/lib/pictures'
 import { ago, count, listened, listenedOther, percent } from '@/lib/format'
 import { fillPeriod, GRAIN_STAT, type PeriodName } from '@/lib/periods'
 import { useRefreshStats, useStat, useStatBuiltAt } from '@/lib/queries'
@@ -150,7 +151,13 @@ function Favourite({ label, row, round }: { label: string; row?: TopRow; round?:
     <SpotlightCard className="p-0 transition-colors hover:bg-white/10">
       <MaybeLink href={row?.url} className="flex items-center gap-3 p-4">
         {row && (
-          <Artwork src={row.image} name={row.name} round={round} className="size-14 shrink-0" />
+          <Artwork
+            src={row.image}
+            name={row.name}
+            find={findFor(round ? 'artist' : 'track', row, row.name)}
+            round={round}
+            className="size-14 shrink-0"
+          />
         )}
         <div className="min-w-0">
           <p className="text-xs text-muted">{label}</p>
@@ -193,7 +200,12 @@ function Lists({ period }: { period: PeriodName }) {
                     href={r.url}
                     className="flex items-center gap-3 rounded-xl p-2 hover:bg-white/5"
                   >
-                    <Artwork src={r.image} name={r.track_name} className="size-11 text-xs" />
+                    <Artwork
+                      src={r.image}
+                      name={r.track_name}
+                      find={findFor('track', r, r.track_name)}
+                      className="size-11 text-xs"
+                    />
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-sm font-semibold">{r.track_name}</p>
                       <p className="truncate text-xs text-muted">
@@ -222,7 +234,13 @@ function Lists({ period }: { period: PeriodName }) {
                     href={d.url}
                     className="flex items-center gap-3 rounded-xl p-2 hover:bg-white/5"
                   >
-                    <Artwork src={d.image} name={d.artist_name} round className="size-11 text-xs" />
+                    <Artwork
+                      src={d.image}
+                      name={d.artist_name}
+                      find={findFor('artist', d, d.artist_name)}
+                      round
+                      className="size-11 text-xs"
+                    />
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-sm font-semibold">{d.artist_name}</p>
                       <p className="text-xs text-muted">First heard {d.first_played}</p>

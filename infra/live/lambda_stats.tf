@@ -57,10 +57,11 @@ data "aws_iam_policy_document" "stats" {
     resources = ["${aws_s3_bucket.data.arn}/listens/*"]
   }
 
-  # The shared cache of Spotify pictures and links (stats_jobs.catalog).
+  # The shared cache of Spotify pictures and links (stats_ingest.catalog). Delete is for the
+  # small files the API leaves under catalog/found/, once they're merged in.
   statement {
     sid       = "ReadAndWriteCatalog"
-    actions   = ["s3:GetObject", "s3:PutObject"]
+    actions   = ["s3:GetObject", "s3:PutObject", "s3:DeleteObject"]
     resources = ["${aws_s3_bucket.data.arn}/catalog/*"]
   }
 

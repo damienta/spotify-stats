@@ -5,7 +5,8 @@ read [architecture/README.md](architecture/README.md); for why, read
 [architecture/decisions.md](architecture/decisions.md); for pictures and caching, read
 [architecture/caching.md](architecture/caching.md). Plans for bigger pieces are in
 [plans/](plans/): [plans/friends.md](plans/friends.md) (built) and
-[plans/mobile.md](plans/mobile.md) (built).
+[plans/mobile.md](plans/mobile.md) (built) and [plans/battles.md](plans/battles.md) (planned,
+not built).
 
 ## What it is
 
@@ -89,6 +90,8 @@ Stage 1, the working app, is live for one user (you, Spotify display name "neima
 | #81 | Phone: friend codes, QR scanning (expo-camera), tap a tab to scroll to the top |
 | #82 | Invite links removed (API routes, `invite_nonce`, the website's `/add` page) |
 | #83 | Steady artwork lookups: 1 s apart, 150 a run, a fair share per user, rebuild while pictures are waiting |
+| #84 | Phone: import your history in the app, high contrast, pull to refresh on every tab |
+| #85 | Pictures looked up when a row is shown (`POST /me/pictures`, `catalog/found/` merged by the job) |
 | #4, #15, #55–#60, #69, #70 | Empty test PRs (#69 left open on purpose) |
 
 ## How to run things
@@ -153,8 +156,10 @@ the app sees them. The web app is different: merging to `main` puts it on the si
 ## Next steps
 
 ### Waiting on a go-ahead
-- **#83 steady artwork lookups**: plan saved at `infra/live/steady-artwork.tfplan` (stats Lambda
-  only). Apply, then merge.
+- **#83 + #85 (pictures)**: one plan for both, saved at `infra/live/pictures.tfplan` (API and
+  stats IAM, and all three Lambdas; it replaces `steady-artwork.tfplan`). Apply, then merge #83,
+  retarget #85 to `main`, merge #85.
+- **#84 phone polish**: phone only, nothing to deploy. Merge whenever.
 
 ### Damien's to-do list
 1. **Try the phone app on your phone**: reload Expo Go, go through all six tabs, the artist,
@@ -168,34 +173,33 @@ the app sees them. The web app is different: merging to `main` puts it on the si
    history". When the email comes (can take days), upload the zip from Settings → Open import,
    then tell Claude so it can check `uploads/` emptied and `source=export/history-*.jsonl`
    appeared.
-5. **Check pictures fill in** over the next day or two after #83 is live (Top and Stats lists,
-   artist/album/song pages).
-6. **Turn off GitHub emails** if you want none: GitHub → Settings → Notifications → Actions,
+5. **Check pictures fill in** once #83 and #85 are live: open Top → Show top 100 or an artist
+   page with initials; pictures should appear within a few seconds.
+6. **On the phone**: try Settings → Import (pick the zip), High contrast, and pull to refresh.
+7. **Answer the battles questions** at the end of [plans/battles.md](plans/battles.md).
+8. **Turn off GitHub emails** if you want none: GitHub → Settings → Notifications → Actions,
    untick Email.
-7. **Pick a name** for the app ("Stats" for now; "Rewind" and "Encore" suggested; no "Spotify").
-8. **Pick a new name for the Top tab** if wanted (suggested: Charts).
-9. **Spotify quota extension**: you apply in the Spotify developer dashboard (needs the name,
+9. **Pick a name** for the app ("Stats" for now; "Rewind" and "Encore" suggested; no "Spotify").
+10. **Spotify quota extension**: you apply in the Spotify developer dashboard (needs the name,
    privacy page and screenshots); needed before more than 25 people can log in.
-10. **Ticketmaster affiliate (Impact) account**, if you want paid links on Gigs.
-11. **GitHub OIDC**: ask AWS Support to lift the SCP that blocks creating OIDC providers, so
+11. **Ticketmaster affiliate (Impact) account**, if you want paid links on Gigs.
+12. **GitHub OIDC**: ask AWS Support to lift the SCP that blocks creating OIDC providers, so
     merges can deploy themselves.
-12. **Tidy GitHub**: delete merged remote branches (`feat/mobile-*`, `feat/friend-codes`, and
+13. **Tidy GitHub**: delete merged remote branches (`feat/mobile-*`, `feat/friend-codes`, and
     others), and close #69 when you no longer want it.
 
 ### Claude's build list, in order
-1. **QR code as a pop-up** (optional): bigger and easier to scan in person, on web and phone.
-2. **Phone polish**: high contrast and text size on the phone, pull to refresh on every tab,
-   and a smoother import (today Settings opens the website's import page).
+1. **Battles with friends**, once the questions in [plans/battles.md](plans/battles.md) are
+   answered: API and storage, scoring in the stats job, website, phone, then the quiz.
+2. **QR code as a pop-up** (optional): bigger and easier to scan in person, on web and phone.
 3. **Full history on Recently played** (R3): "Load more" from stored plays, and search.
-4. **On-demand artwork**: look up a picture when a row without one is shown, instead of waiting
-   for the hourly job.
-5. **Ticketmaster affiliate links** on Gigs, once the Impact account exists.
-6. **Rename the Top tab** once a name is picked.
-7. **Quota extension paperwork**: screenshots, the app description and a demo video.
+4. **Ticketmaster affiliate links** on Gigs, once the Impact account exists.
+5. **Quota extension paperwork**: screenshots, the app description and a demo video.
+
+Done in December: phone polish (#84), pictures when shown (#85). The Top tab keeps its name.
 
 ### Ideas, not yet planned
-- Battles: compete with friends (who listened more this week, guess each other's top artist),
-  live with WebSockets.
+- Live (real-time) battles over WebSockets, after the plan in plans/battles.md.
 - Apple Music support.
 - Genres from Last.fm or MusicBrainz (Spotify no longer returns them), then a Genres tab.
 - Push notifications for new UK gigs by your top artists (suggested by Claude).

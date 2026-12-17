@@ -69,6 +69,7 @@ data "aws_iam_policy_document" "api" {
     resources = [aws_dynamodb_table.stats.arn]
   }
 
+  # catalog/ is listed too, so a picture not found yet reads as NoSuchKey, not AccessDenied.
   statement {
     sid       = "ListAccountFiles"
     actions   = ["s3:ListBucket"]
@@ -76,7 +77,7 @@ data "aws_iam_policy_document" "api" {
     condition {
       test     = "StringLike"
       variable = "s3:prefix"
-      values   = ["uploads/user=*", "raw/source=api/user=*", "listens/user=*"]
+      values   = ["uploads/user=*", "raw/source=api/user=*", "listens/user=*", "catalog/*"]
     }
   }
 
@@ -96,6 +97,23 @@ data "aws_iam_policy_document" "api" {
     sid       = "SignHistoryUploads"
     actions   = ["s3:PutObject"]
     resources = ["${aws_s3_bucket.data.arn}/uploads/user=*"]
+  }
+
+  # POST /me/pictures: read the shared picture cache, and keep what it looks up (and any
+  # back-off from Spotify) in small files for the stats job to merge (stats_api.pictures).
+  statement {
+    sid     = "ReadPictureCache"
+    actions = ["s3:GetObject"]
+    resources = [
+      "${aws_s3_bucket.data.arn}/catalog/spotify.json",
+      "${aws_s3_bucket.data.arn}/catalog/found/*",
+    ]
+  }
+
+  statement {
+    sid       = "KeepFoundPictures"
+    actions   = ["s3:PutObject"]
+    resources = ["${aws_s3_bucket.data.arn}/catalog/found/*"]
   }
 
   # POST /me/import/process: run the stats job now for the user who uploaded.

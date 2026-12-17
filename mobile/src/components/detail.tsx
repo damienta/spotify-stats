@@ -14,6 +14,7 @@ import { Artwork } from '@/components/artwork'
 import { Card, Section } from '@/components/card'
 import { MinutesChart } from '@/components/minutes-chart'
 import { Problem, Skeleton } from '@/components/states'
+import { type Find, findFor } from '@/lib/pictures'
 import { ApiError } from '@/lib/api'
 import { ago, count, listened } from '@/lib/format'
 import { openUrl } from '@/lib/open'
@@ -111,6 +112,7 @@ export function Hero({
   kind,
   name,
   image,
+  find,
   round,
   links = [],
   ranks,
@@ -119,6 +121,7 @@ export function Hero({
   kind: 'Artist' | 'Album' | 'Song'
   name: string
   image?: string | null
+  find?: Find
   round?: boolean
   links?: HeroLink[]
   ranks: Record<RankWindow, number | null>
@@ -126,7 +129,7 @@ export function Hero({
 }) {
   return (
     <View style={styles.hero}>
-      <Artwork src={image} name={name} size={180} round={round} />
+      <Artwork src={image} name={name} find={find} size={180} round={round} />
       <Text style={styles.kicker}>{kind.toUpperCase()}</Text>
       <Text style={styles.title} accessibilityRole="header">
         {name}
@@ -299,7 +302,7 @@ export function TrackList({
               style={({ pressed }) => [styles.row, pressed && styles.pressed]}
             >
               <Text style={styles.number}>{i + 1}</Text>
-              <Artwork src={t.image} name={t.name} size={44} />
+              <Artwork src={t.image} name={t.name} find={findFor('track', t, t.name)} size={44} />
               <Text style={[styles.strong, styles.flex]} numberOfLines={1}>
                 {t.name}
               </Text>

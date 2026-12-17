@@ -9,6 +9,7 @@ import { type ChartPoint, MinutesChart } from '@/components/MinutesChart'
 import { Section } from '@/components/Section'
 import { SongLink } from '@/components/SongLink'
 import SpotlightCard from '@/components/SpotlightCard'
+import { findFor } from '@/lib/pictures'
 import { ago, count, listened } from '@/lib/format'
 import type { Period, RankWindow, TopRow } from '@/lib/types'
 import { cn } from '@/lib/utils'
@@ -160,7 +161,12 @@ export function Tracks({ title, tracks }: { title: string; tracks: TopRow[] }) {
                 className="group flex items-center gap-3 rounded-xl p-2 transition-colors hover:bg-white/5"
               >
                 <span className="w-6 text-right text-sm font-semibold text-faint tabular">{i + 1}</span>
-                <Artwork src={t.image} name={t.name} className="size-11 text-xs" />
+                <Artwork
+                  src={t.image}
+                  name={t.name}
+                  find={findFor('track', t, t.name)}
+                  className="size-11 text-xs"
+                />
                 <p className="min-w-0 flex-1 truncate text-sm font-semibold underline-offset-4 group-hover:underline">
                   {t.name}
                 </p>

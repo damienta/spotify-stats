@@ -13,6 +13,7 @@ GET /me/song?name=<song>&artist=<a>      one of your top songs' pages (also /me/
 POST /me/import                          a one-time link to upload your listening history
 POST /me/import/process                  add what you uploaded to your stats, now
 GET /me/import                           how many uploads are still waiting to be added
+POST /me/pictures {items}                pictures for rows shown without one yet
 GET /me/now-playing                      the track playing right now, live from Spotify
 GET /me/recent?limit=20                  recently played tracks, live from Spotify
 DELETE /me                               delete the account and every play and stat stored
@@ -43,7 +44,7 @@ from collections.abc import Iterator
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from functools import lru_cache
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 from urllib.parse import urlencode, urlparse
 
 import boto3
@@ -68,6 +69,8 @@ from stats_api.friends import (
     show_code,
     taste_match,
 )
+from stats_api.pictures import MAX_ITEMS as MAX_PICTURE_ITEMS
+from stats_api.pictures import Pictures
 from stats_api.sessions import SESSION_TTL_S, STATE_TTL_S, InvalidToken, sign, verify
 from stats_ingest.poller import store_plays
 from stats_ingest.spotify import (
@@ -377,6 +380,38 @@ def _uploads(user_id: str) -> str:
 def _waiting(s3: Any, bucket: str, user_id: str) -> int:
     listing = s3.list_objects_v2(Bucket=bucket, Prefix=_uploads(user_id))
     return sum(1 for o in listing.get("Contents", []) if o["Key"].endswith(".json.gz"))
+
+
+class PictureItem(BaseModel):
+    kind: Literal["artist", "track", "album"]
+    track_id: str | None = Field(default=None, max_length=64)
+    name: str = Field(default="", max_length=500)
+
+
+class PictureRequest(BaseModel):
+    items: list[PictureItem] = Field(max_length=MAX_PICTURE_ITEMS)
+
+
+@lru_cache
+def get_pictures() -> Pictures:
+    return Pictures()
+
+
+@app.post("/me/pictures")
+def find_pictures(
+    user_id: UserIdDep,
+    settings: SettingsDep,
+    s3: S3Dep,
+    bucket: BucketDep,
+    body: PictureRequest,
+    pictures: Annotated[Pictures, Depends(get_pictures)],
+) -> dict[str, Any]:
+    """Pictures for rows the app is showing without one, because the hourly job hasn't
+    reached them yet. In the same order; null where there's still none."""
+    found = pictures.find(
+        [item.model_dump() for item in body.items], s3=s3, bucket=bucket, spotify=settings.spotify
+    )
+    return {"pictures": found}
 
 
 @app.post("/me/import")

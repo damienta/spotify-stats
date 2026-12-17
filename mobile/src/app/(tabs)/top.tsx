@@ -15,6 +15,7 @@ import { Artwork } from '@/components/artwork'
 import { Card } from '@/components/card'
 import { Segmented } from '@/components/segmented'
 import { Problem, Skeleton } from '@/components/states'
+import { findFor } from '@/lib/pictures'
 import { count, listened, listenedOther, minutes } from '@/lib/format'
 import { PAGES_FROM_EACH, openAlbum, openArtist, openTrack, openUrl } from '@/lib/open'
 import { useStat } from '@/lib/queries'
@@ -44,6 +45,8 @@ const RANGES: { value: Range; label: string }[] = [
 const STEPS = [10, 50, 100]
 
 /** Artists open their page; songs and albums in each range's top 50 too; the rest, Spotify. */
+const PICTURE_KIND = { tracks: 'track', artists: 'artist', albums: 'album' } as const
+
 function press(row: TopRow, rank: number, kind: Kind) {
   if (kind === 'artists') return () => openArtist(row.name)
   const artist = row.artist_name
@@ -59,7 +62,13 @@ function Leader({ row, kind }: { row: TopRow; kind: Kind }) {
   return (
     <Card style={styles.flush}>
       <Pressable onPress={press(row, 1, kind)} style={styles.leader}>
-        <Artwork src={row.image} name={row.name} size={96} round={kind === 'artists'} />
+        <Artwork
+          src={row.image}
+          name={row.name}
+          find={findFor(PICTURE_KIND[kind], row, row.name)}
+          size={96}
+          round={kind === 'artists'}
+        />
         <View style={styles.flex}>
           <Text style={styles.rank1}>#1</Text>
           <Text style={styles.leaderName} numberOfLines={2}>
@@ -89,7 +98,13 @@ function Row({ row, rank, kind }: { row: TopRow; rank: number; kind: Kind }) {
       style={({ pressed }) => [styles.row, pressed && styles.pressed]}
     >
       <Text style={styles.rank}>{rank}</Text>
-      <Artwork src={row.image} name={row.name} size={44} round={kind === 'artists'} />
+      <Artwork
+        src={row.image}
+        name={row.name}
+        find={findFor(PICTURE_KIND[kind], row, row.name)}
+        size={44}
+        round={kind === 'artists'}
+      />
       <View style={styles.flex}>
         <Text style={styles.strong} numberOfLines={1}>
           {row.name}

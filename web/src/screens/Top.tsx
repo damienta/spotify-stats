@@ -9,6 +9,7 @@ import { SongLink } from '@/components/SongLink'
 import SpotlightCard from '@/components/SpotlightCard'
 import { Problem, Skeleton } from '@/components/States'
 import { Button } from '@/components/ui/button'
+import { findFor } from '@/lib/pictures'
 import { PAGES_FROM_EACH, useOpenAlbum } from '@/lib/album'
 import { useOpenArtist } from '@/lib/artist'
 import { count } from '@/lib/format'
@@ -105,6 +106,7 @@ function Leader({ row, kind }: { row: TopRow; kind: Kind }) {
         <Artwork
           src={row.image}
           name={row.name}
+          find={findFor(PICTURE_KIND[kind], row, row.name)}
           round={kind === 'artists'}
           className="size-28 shrink-0 text-2xl shadow-xl sm:size-36"
         />
@@ -126,6 +128,8 @@ function Leader({ row, kind }: { row: TopRow; kind: Kind }) {
   )
 }
 
+const PICTURE_KIND = { tracks: 'track', artists: 'artist', albums: 'album' } as const
+
 function Row({ row, rank, kind }: { row: TopRow; rank: number; kind: Kind }) {
   return (
     <li>
@@ -139,6 +143,7 @@ function Row({ row, rank, kind }: { row: TopRow; rank: number; kind: Kind }) {
         <Artwork
           src={row.image}
           name={row.name}
+          find={findFor(PICTURE_KIND[kind], row, row.name)}
           round={kind === 'artists'}
           className="size-12 text-xs"
         />

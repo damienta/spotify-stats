@@ -8,6 +8,7 @@ import { Section } from '@/components/Section'
 import SpotlightCard from '@/components/SpotlightCard'
 import { Problem, Skeleton } from '@/components/States'
 import { Button } from '@/components/ui/button'
+import { findFor } from '@/lib/pictures'
 import { useOpenAlbum } from '@/lib/album'
 import { ApiError } from '@/lib/api'
 import { useOpenArtist } from '@/lib/artist'
@@ -33,6 +34,7 @@ function Hero({ page }: { page: TrackPage }) {
       <Artwork
         src={page.image}
         name={page.name}
+        find={findFor('track', page, page.name)}
         className="size-40 shrink-0 text-3xl shadow-2xl sm:size-48"
       />
       <div className="min-w-0 flex-1 space-y-3">

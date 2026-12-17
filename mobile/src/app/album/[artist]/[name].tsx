@@ -14,6 +14,7 @@ import {
   pct,
 } from '@/components/detail'
 import { Segmented } from '@/components/segmented'
+import { findFor } from '@/lib/pictures'
 import { count, listened, timeTile } from '@/lib/format'
 import { openArtist, songPress } from '@/lib/open'
 import { useAlbum } from '@/lib/queries'
@@ -138,6 +139,7 @@ function Page({ page }: { page: AlbumPage }) {
         kind="Album"
         name={page.name}
         image={page.image}
+        find={findFor('album', page, page.name)}
         links={[{ label: page.artist_name, onPress: () => openArtist(page.artist_name) }]}
         ranks={page.ranks}
         url={page.url}

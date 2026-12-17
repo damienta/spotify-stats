@@ -9,6 +9,7 @@ import { Section } from '@/components/Section'
 import SpotlightCard from '@/components/SpotlightCard'
 import { Problem, Skeleton } from '@/components/States'
 import { Button } from '@/components/ui/button'
+import { findFor } from '@/lib/pictures'
 import { useOpenAlbum } from '@/lib/album'
 import { ApiError } from '@/lib/api'
 import { count, gigDate, listened, timeTile } from '@/lib/format'
@@ -24,6 +25,7 @@ function Hero({ page }: { page: ArtistPage }) {
       <Artwork
         src={page.image}
         name={page.name}
+        find={findFor('artist', page, page.name)}
         round
         className="size-36 shrink-0 text-3xl shadow-2xl sm:size-44"
       />
@@ -58,7 +60,12 @@ function Albums({ artist, albums }: { artist: string; albums: AlbumRow[] }) {
         {albums.map((a) => {
           const body = (
             <>
-              <Artwork src={a.image} name={a.name} className="aspect-square w-full text-xl" />
+              <Artwork
+                src={a.image}
+                name={a.name}
+                find={findFor('album', a, a.name)}
+                className="aspect-square w-full text-xl"
+              />
               <p className="mt-2 truncate text-sm font-semibold underline-offset-4 group-hover:underline">
                 {a.name}
               </p>

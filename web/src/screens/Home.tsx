@@ -8,6 +8,7 @@ import { GigsTeaser } from '@/components/GigsTeaser'
 import { Section } from '@/components/Section'
 import SpotlightCard from '@/components/SpotlightCard'
 import { Problem, Skeleton } from '@/components/States'
+import { findFor } from '@/lib/pictures'
 import { useOpenArtist } from '@/lib/artist'
 import { ago, count, greeting, timeTile } from '@/lib/format'
 import { fillPeriod } from '@/lib/periods'
@@ -74,7 +75,13 @@ function TodayTop({ label, row, round }: { label: string; row?: TopRow; round?: 
       <TodayLink onClick={round && row ? () => openArtist(row.name) : undefined} href={row?.url}>
         {row ? (
           <>
-            <Artwork src={row.image} name={row.name} round={round} className="size-14 shrink-0" />
+            <Artwork
+              src={row.image}
+              name={row.name}
+              find={findFor(round ? 'artist' : 'track', row, row.name)}
+              round={round}
+              className="size-14 shrink-0"
+            />
             <div className="min-w-0">
               <p className="text-xs text-muted">{label}</p>
               <p className="truncate font-bold">{row.name}</p>
@@ -161,6 +168,7 @@ function TopArtists({ onSeeAll }: { onSeeAll: () => void }) {
                   <Artwork
                     src={a.image}
                     name={a.name}
+                    find={findFor('artist', a, a.name)}
                     round
                     className="size-28 text-xl transition-transform group-hover:scale-105"
                   />

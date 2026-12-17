@@ -36,6 +36,7 @@ export interface Totals {
 }
 
 export interface TopRow {
+  track_id?: string | null
   name: string
   artist_name: string | null
   streams: number
@@ -75,6 +76,7 @@ export interface Skips {
 }
 
 export interface Discovery {
+  track_id?: string | null
   artist_name: string
   first_played: string
   streams: number
@@ -84,6 +86,7 @@ export interface Discovery {
 }
 
 export interface Repeat {
+  track_id?: string | null
   track_name: string
   artist_name: string
   day: string
@@ -109,6 +112,7 @@ export interface Gig {
 
 /** One of your top artists' pages (jobs/src/stats_jobs/artists.py). */
 export interface ArtistPage {
+  track_id?: string | null
   name: string
   minutes: number
   streams: number
@@ -131,6 +135,7 @@ export interface ArtistPage {
 export type RankWindow = '4_weeks' | '6_months' | '12_months' | 'all_time'
 
 export interface AlbumRow {
+  track_id?: string | null
   name: string
   streams: number
   hours: number
@@ -154,6 +159,7 @@ export interface TracklistRow {
 
 /** One of your top albums (jobs/src/stats_jobs/albums.py). */
 export interface AlbumPage {
+  track_id?: string | null
   name: string
   artist_name: string
   minutes: number
@@ -176,6 +182,7 @@ export interface AlbumPage {
 
 /** One of your top songs (jobs/src/stats_jobs/tracks.py). */
 export interface TrackPage {
+  track_id?: string | null
   name: string
   artist_name: string
   album_name: string | null
