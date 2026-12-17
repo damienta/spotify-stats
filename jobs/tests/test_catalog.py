@@ -1,6 +1,8 @@
 import boto3
+import httpx
 
-from stats_jobs.catalog import CATALOG_KEY, Catalog, RateLimited, enrich, pick_image
+from stats_ingest.spotify import SpotifyConfig
+from stats_jobs.catalog import CATALOG_KEY, Catalog, RateLimited, enrich, pick_image, spotify_fetch
 
 
 def image(width):
@@ -189,3 +191,62 @@ def test_a_long_rate_limit_is_remembered_until_it_ends(aws):
 
     later.clock = lambda: now[0] + 86_401  # the next day: asking again
     assert later.describe("track", "t1", None)["url"].endswith("/track/t1")
+
+
+# Steady lookups: spaced out, shared between users, and stopped in time.
+
+
+def test_requests_are_spaced_out():
+    now = [100.0]
+    slept = []
+
+    def handler(request):
+        if request.url.path == "/api/token":
+            return httpx.Response(200, json={"access_token": "t", "expires_in": 3600})
+        return httpx.Response(200, json={"ok": True})
+
+    http = httpx.Client(transport=httpx.MockTransport(handler))
+
+    def sleep(s):
+        slept.append(round(s, 2))
+        now[0] += s
+
+    fetch = spotify_fetch(
+        http, SpotifyConfig("id", "secret", "uri"), gap_s=1.0, clock=lambda: now[0], sleep=sleep
+    )
+    fetch("/tracks/a")
+    now[0] += 0.25  # building stats in between counts towards the gap
+    fetch("/tracks/b")
+    now[0] += 3  # a long gap already: no wait
+    fetch("/tracks/c")
+
+    assert slept == [0.75]
+
+
+def test_each_user_gets_a_share_and_leftovers_carry_on():
+    spotify = FakeSpotify()
+    catalog = Catalog(spotify, budget=30)
+
+    catalog.share(3)  # 10 each
+    for n in range(15):
+        catalog.track(f"first-{n}")
+    assert catalog.lookups == 10
+
+    catalog.share(2)  # 20 left over 2 users
+    catalog.track("second-0")
+    catalog.share(1)  # the second user needed 1, so the last one gets the other 19
+    for n in range(25):
+        catalog.track(f"third-{n}")
+
+    assert catalog.lookups == 30
+    assert catalog.deferred == 5 + 6
+
+
+def test_no_lookups_after_the_time_limit():
+    now = [0.0]
+    catalog = Catalog(FakeSpotify(), clock=lambda: now[0], time_limit_s=60)
+
+    assert catalog.track("t1")
+    now[0] = 61
+    assert catalog.track("t2") is None
+    assert catalog.deferred == 1

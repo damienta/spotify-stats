@@ -177,7 +177,12 @@ def run_user(
     unchanged = previous.get("marker") == marker
     # "Today" and the other windows move at midnight on the listener's clock.
     today = now.astimezone(LOCAL_TZ).date().isoformat()
-    if unchanged and previous.get("built_on") == today and not force:
+    # Rebuilt anyway while pictures are still to come, so someone who stops listening still
+    # gets them; not while Spotify has asked us to wait.
+    pictures_due = (
+        bool(previous.get("pictures_waiting")) and catalog is not None and not catalog.paused
+    )
+    if unchanged and previous.get("built_on") == today and not force and not pictures_due:
         return JobResult(user_id, 0, 0, skipped=True)
 
     paths = []
@@ -188,7 +193,9 @@ def run_user(
     con = connect(paths, materialize=True)
 
     documents = build_documents(con, user_id, now)
+    deferred_before = catalog.deferred if catalog else 0
     pictured = enrich(documents, catalog) if catalog else 0
+    pictures_waiting = bool(catalog and catalog.deferred > deferred_before)
     with stats_table.batch_writer() as batch:
         for doc in documents.values():
             batch.put_item(
@@ -225,6 +232,7 @@ def run_user(
             "marker": marker,
             "built_on": today,
             "generated_at": now.isoformat(),
+            "pictures_waiting": pictures_waiting,
         }
     )
     return JobResult(
@@ -294,7 +302,9 @@ def handler(event: dict[str, Any], context: Any) -> dict[str, Any]:
         concerts = None
 
     results = []
-    for user_id in user_ids:
+    for n, user_id in enumerate(user_ids):
+        if catalog:
+            catalog.share(len(user_ids) - n)
         try:
             with tempfile.TemporaryDirectory() as workdir:
                 result = run_user(

@@ -2,10 +2,13 @@
 
 Spotify only lets this app (in development mode) look tracks and artists up one at a time, and
 no longer returns genres. So each track and artist is looked up once, ever, and kept in one
-JSON file shared by every user: `catalog/spotify.json` in the data bucket. A run looks up at
-most `LOOKUP_BUDGET` new items; anything left over gets its picture on a later run. When
-Spotify says to back off (it has asked for nearly 24 hours after a busy day), the file
-remembers until when, and no run asks again before then.
+JSON file shared by every user: `catalog/spotify.json` in the data bucket.
+
+Lookups are steady rather than bursts, because bursts are what made Spotify ask to back off
+for nearly a day: at least `MIN_GAP_S` apart, at most `LOOKUP_BUDGET` a run and none after
+`RUN_LIMIT_S`, with each user given a fair share (`share`) so the first user in the loop
+can't use the whole run. Anything left over gets its picture on a later run. When Spotify
+does say to back off, the file remembers until when, and no run asks again before then.
 
 Pictures are Spotify's own image URLs (i.scdn.co), not copies: Spotify wants apps to show its
 artwork from its servers.
@@ -31,7 +34,13 @@ from stats_ingest.spotify import API_URL, SpotifyConfig, app_token
 log = logging.getLogger()
 
 CATALOG_KEY = "catalog/spotify.json"
-LOOKUP_BUDGET = 500
+# About one lookup a second for a couple of minutes an hour: steady, and well inside the
+# stats job's 5-minute timeout.
+LOOKUP_BUDGET = 150
+MIN_GAP_S = 1.0
+RUN_LIMIT_S = 150
+# Each user's share is at least this many, so everyone's top items get pictures first.
+MIN_SHARE = 10
 # Longer waits than this end the run's lookups rather than stall the stats job.
 MAX_RETRY_AFTER_S = 5
 IMAGE_SIZE = 300
@@ -45,13 +54,25 @@ class RateLimited(Exception):
         self.wait_s = wait_s
 
 
-def spotify_fetch(http: httpx.Client, config: SpotifyConfig) -> Fetch:
-    """GET a catalogue path such as `/tracks/<id>` as the app. None when it doesn't exist."""
+def spotify_fetch(
+    http: httpx.Client,
+    config: SpotifyConfig,
+    gap_s: float = MIN_GAP_S,
+    clock: Callable[[], float] = time.monotonic,
+    sleep: Callable[[float], None] = time.sleep,
+) -> Fetch:
+    """GET a catalogue path such as `/tracks/<id>` as the app. None when it doesn't exist.
+    Requests are at least `gap_s` apart; time spent building stats in between counts."""
     token = app_token(http, config)
+    last = -gap_s
 
     def fetch(path: str) -> dict[str, Any] | None:
-        nonlocal token
+        nonlocal token, last
         for _ in range(3):
+            wait = last + gap_s - clock()
+            if wait > 0:
+                sleep(wait)
+            last = clock()
             if token.expired(time.time()):
                 token = app_token(http, config)
             response = http.get(
@@ -61,7 +82,7 @@ def spotify_fetch(http: httpx.Client, config: SpotifyConfig) -> Fetch:
                 wait = float(response.headers.get("Retry-After", "1"))
                 if wait > MAX_RETRY_AFTER_S:
                     raise RateLimited(f"Spotify asked to wait {wait:.0f} s", wait)
-                time.sleep(wait)
+                sleep(wait)
                 continue
             if response.status_code in (400, 404):
                 return None
@@ -120,6 +141,7 @@ class Catalog:
         budget: int = LOOKUP_BUDGET,
         paused_until: float = 0,
         clock: Callable[[], float] = time.time,
+        time_limit_s: float | None = None,
     ) -> None:
         self.fetch = fetch
         self.clock = clock
@@ -131,7 +153,13 @@ class Catalog:
         self.artists: dict[str, Any] = artists or {}
         self.albums: dict[str, Any] = {}
         self.budget = budget
+        # The current user's share of the budget (see `share`); the whole budget until set.
+        self.limit = budget
+        # No lookups after this (clock time), so a run can't stall on pictures.
+        self.deadline = clock() + time_limit_s if time_limit_s is not None else None
         self.lookups = 0
+        # Lookups skipped for budget, time or a pause: pictures still waiting.
+        self.deferred = 0
         self.stopped = False
 
     @classmethod
@@ -141,7 +169,12 @@ class Catalog:
         except s3.exceptions.NoSuchKey:
             body = {}
         catalog = cls(
-            fetch, body.get("tracks"), body.get("artists"), budget, body.get("paused_until", 0)
+            fetch,
+            body.get("tracks"),
+            body.get("artists"),
+            budget,
+            body.get("paused_until", 0),
+            time_limit_s=RUN_LIMIT_S,
         )
         catalog.albums = body.get("albums") or {}
         return catalog
@@ -149,6 +182,20 @@ class Catalog:
     @property
     def paused(self) -> bool:
         return self.clock() < self.paused_until
+
+    def share(self, users_left: int) -> None:
+        """Give the next user their share of what's left of the run's budget: what's left
+        split over the users still to go, and never less than MIN_SHARE. Whatever a user
+        doesn't need is left for the ones after."""
+        left = self.budget - self.lookups
+        self.limit = self.lookups + max(MIN_SHARE, left // max(users_left, 1))
+
+    def _can_look_up(self) -> bool:
+        if self.stopped or self.paused:
+            return False
+        if self.deadline is not None and self.clock() >= self.deadline:
+            return False
+        return self.lookups < min(self.budget, self.limit)
 
     def save(self, s3: Any, bucket: str) -> None:
         if not self.changed:
@@ -176,7 +223,8 @@ class Catalog:
     ) -> Any:
         if key in cache:
             return cache[key]
-        if self.stopped or self.paused or self.lookups >= self.budget:
+        if not self._can_look_up():
+            self.deferred += 1
             return None
         self.lookups += 1
         try:
@@ -186,6 +234,7 @@ class Catalog:
             self.stopped = True
             self.paused_until = self.clock() + e.wait_s
             self.changed = True
+            self.deferred += 1
             return None
         except Exception:
             log.exception("looking up %s/%s failed", path, key)

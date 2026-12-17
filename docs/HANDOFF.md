@@ -1,11 +1,11 @@
 # Handoff
 
-Where the project stands on 4 December 2026, how to run it, and what's next. For how it works,
+Where the project stands on 16 December 2026, how to run it, and what's next. For how it works,
 read [architecture/README.md](architecture/README.md); for why, read
 [architecture/decisions.md](architecture/decisions.md); for pictures and caching, read
 [architecture/caching.md](architecture/caching.md). Plans for bigger pieces are in
 [plans/](plans/): [plans/friends.md](plans/friends.md) (built) and
-[plans/mobile.md](plans/mobile.md) (in progress).
+[plans/mobile.md](plans/mobile.md) (built).
 
 ## What it is
 
@@ -22,9 +22,10 @@ Stage 1, the working app, is live for one user (you, Spotify display name "neima
 | Stats Lambda | Hourly; your stat documents, artist/album/song pages, the picture cache, the concerts cache (Ticketmaster), and history uploaded in the app |
 | API Lambda | `https://5o2g53vz3bhz4cgroqkvquvosm0dorcs.lambda-url.eu-north-1.on.aws/`; `APP_HOSTS` set in `infra/live/terraform.tfvars` (git-ignored) |
 | Web app | Hosted at https://spotify-stats-403.pages.dev (Cloudflare Pages: root `web`, `NODE_VERSION=22`, deploys from `main` by itself; `/api` is proxied by `web/functions/api/[[path]].ts`). Screens: login, Home, Top, Stats, Gigs, Friends, Settings, artist, album and song pages, Recently played (`/recent`), Import (`/import`), Privacy, Terms; `/?demo` for made-up data |
-| Phone app | Expo Go, local only (`mobile/`): demo data and Home; login in #54, not merged |
+| Phone app | Expo Go, local only (`mobile/`, no app store): login, Home, Top, Stats, Gigs, Friends (codes, QR scan), Settings, artist/album/song pages, tap a tab to scroll to the top. Not yet tried end to end on a real phone |
+| Friends | By friend code (ABCD-2345) or QR code, with requests to accept; invite links removed (#82) |
 | Name | "Stats" for now; no "Spotify" in the name (Spotify's branding rules); "Rewind" is an option |
-| Tests | 197 Python tests; web lint, type-check and build in CI |
+| Tests | 209 Python tests; web lint, type-check and build, and the phone app's tsc, lint and expo-doctor, in CI |
 
 ## Everything built, by PR
 
@@ -78,6 +79,16 @@ Stage 1, the working app, is live for one user (you, Spotify display name "neima
 | #67 | Song pages (`track#<hash>`, `GET /me/track`, `SongLink` opens them from lists) |
 | #68 | History upload in the app: the browser unzips with fflate and keeps only listen fields, a presigned POST puts it in `uploads/user=<id>/`, `POST /me/import/process` starts the stats Lambda, whose `import_uploads` writes `listens/…/source=export/<name>.jsonl`; S3 CORS for the site |
 | #71 | Recently played page: your last 50 plays from Spotify, by day |
+| #72 | This handoff, refreshed for December |
+| #73 | Song pages load in browsers that block tracker URLs |
+| #74 | The last missing pictures: artist names match ignoring case; coverless songs and albums show the lead artist |
+| #54, #75–#77 | Phone app: login, Top (T1), Stats, Friends, Settings, artist/album/song pages (P1); Expo SDK 58.1 |
+| #78 | Phone Gigs tab, home city in Settings |
+| #79 | CI: Expo patch releases no longer fail the phone check |
+| #80 | Friend codes, QR codes and requests (API and website) |
+| #81 | Phone: friend codes, QR scanning (expo-camera), tap a tab to scroll to the top |
+| #82 | Invite links removed (API routes, `invite_nonce`, the website's `/add` page) |
+| #83 | Steady artwork lookups: 1 s apart, 150 a run, a fair share per user, rebuild while pictures are waiting |
 | #4, #15, #55–#60, #69, #70 | Empty test PRs (#69 left open on purpose) |
 
 ## How to run things
@@ -86,6 +97,12 @@ Stage 1, the working app, is live for one user (you, Spotify display name "neima
 # Web app (http://localhost:5173; add ?demo for made-up data). 5173 is often taken by
 # another project; the portfolio repo's .claude/launch.json has "spotify-stats-web-5176".
 cd web && npm install && npm run dev
+
+# Phone app: Expo Go on your phone, same Wi-Fi as the PC. Scan the QR code it prints.
+# The checkout used for this is the worktree C:\Coding\spotify-stats-mobile-login (on main).
+cd mobile && npm install && npx expo start --clear
+# The phone app in a browser (demo only; the API has no CORS): portfolio launch config
+# "spotify-stats-mobile-login-web" (port 8083). Checks: npx tsc --noEmit, npx expo lint.
 
 # Python tests and lint
 uv run pytest
@@ -123,29 +140,72 @@ the app sees them. The web app is different: merging to `main` puts it on the si
 - Spotify (development mode): bulk catalogue lookups return 403, genres come back empty, and
   only allow-listed users (up to 25) can log in.
 - Stopping a Vite dev server before switching git branches avoids stale "file not found" errors.
+- Website changes that need new API routes: **apply first, then merge**, because Cloudflare
+  publishes the website the moment it merges.
+- The phone check runs `expo-doctor`, which fails whenever Expo ships patch releases; the
+  workflow skips that version check (#79). To catch up on patches: `npx expo install --fix`.
+- Phone typed routes (`.expo/types`) are only written by the dev server; a fresh checkout's
+  `tsc` complains about routes until `npx expo start` has run once.
+- Expo Go needs a full restart after a PR adds a native package (expo-camera, for example).
+- The auto-mode classifier blocks `gh pr merge` and `terraform apply` unless the user said so
+  in words; plan, show the plan, then apply separately.
 
 ## Next steps
 
-**Next, in this order**
-1. **Try the history upload for real** from the hosted site (Settings → Listening history →
-   Import). Then check that `uploads/user=<id>/` is empty again and
-   `listens/user=<id>/source=export/history-*.jsonl` has appeared.
-2. **Phone login (#54)** on a real phone through Expo Go, then merge it.
-3. **Regenerate the Ticketmaster key**: the old one reached the logs and a chat. Store the new
-   one with `aws ssm put-parameter --overwrite` at `/spotify-stats/ticketmaster_api_key`.
-4. **Steady artwork lookups**: a catalogue queue, one lookup every few seconds instead of bursts,
-   new users' top 10s first; on-demand lookups for rows missing a picture.
-5. **Phone app, the rest**: Top and Stats, then Friends, artist pages and Settings
-   ([plans/mobile.md](plans/mobile.md)).
-6. **Full history on Recently played** (R3): "Load more" from your stored plays, and search.
-7. **Rename the Top tab** (suggested: Charts).
-8. **Ticketmaster affiliate links** (Impact) on Gigs.
-9. **Spotify quota extension**, needed before more than 25 people can log in.
+### Waiting on a go-ahead
+- **#83 steady artwork lookups**: plan saved at `infra/live/steady-artwork.tfplan` (stats Lambda
+  only). Apply, then merge.
 
-**Data platform (the CV stages)**
+### Damien's to-do list
+1. **Try the phone app on your phone**: reload Expo Go, go through all six tabs, the artist,
+   album and song pages, and pull to refresh.
+2. **Friend codes for real**: Show QR code; Scan another screen's code (allow the camera the
+   first time); have a friend send you a request and accept it; get a new code in Settings.
+3. **Add a second real account** (a friend, under Users Management in the Spotify dashboard;
+   up to 25 in development mode) so friends, the leaderboard and taste match are tested with two
+   real people.
+4. **Request your Spotify history**: spotify.com/account/privacy → "Extended streaming
+   history". When the email comes (can take days), upload the zip from Settings → Open import,
+   then tell Claude so it can check `uploads/` emptied and `source=export/history-*.jsonl`
+   appeared.
+5. **Check pictures fill in** over the next day or two after #83 is live (Top and Stats lists,
+   artist/album/song pages).
+6. **Turn off GitHub emails** if you want none: GitHub → Settings → Notifications → Actions,
+   untick Email.
+7. **Pick a name** for the app ("Stats" for now; "Rewind" and "Encore" suggested; no "Spotify").
+8. **Pick a new name for the Top tab** if wanted (suggested: Charts).
+9. **Spotify quota extension**: you apply in the Spotify developer dashboard (needs the name,
+   privacy page and screenshots); needed before more than 25 people can log in.
+10. **Ticketmaster affiliate (Impact) account**, if you want paid links on Gigs.
+11. **GitHub OIDC**: ask AWS Support to lift the SCP that blocks creating OIDC providers, so
+    merges can deploy themselves.
+12. **Tidy GitHub**: delete merged remote branches (`feat/mobile-*`, `feat/friend-codes`, and
+    others), and close #69 when you no longer want it.
+
+### Claude's build list, in order
+1. **QR code as a pop-up** (optional): bigger and easier to scan in person, on web and phone.
+2. **Phone polish**: high contrast and text size on the phone, pull to refresh on every tab,
+   and a smoother import (today Settings opens the website's import page).
+3. **Full history on Recently played** (R3): "Load more" from stored plays, and search.
+4. **On-demand artwork**: look up a picture when a row without one is shown, instead of waiting
+   for the hourly job.
+5. **Ticketmaster affiliate links** on Gigs, once the Impact account exists.
+6. **Rename the Top tab** once a name is picked.
+7. **Quota extension paperwork**: screenshots, the app description and a demo video.
+
+### Ideas, not yet planned
+- Battles: compete with friends (who listened more this week, guess each other's top artist),
+  live with WebSockets.
+- Apple Music support.
+- Genres from Last.fm or MusicBrainz (Spotify no longer returns them), then a Genres tab.
+- Push notifications for new UK gigs by your top artists (suggested by Claude).
+- Phone app on TestFlight / the App Store ($99 a year) or EAS builds instead of Expo Go.
+- Timezone setting (stats are worked out in Europe/London).
+- Weekly or monthly recap card to share (suggested by Claude).
+
+### Data platform (the CV stages)
 - Stage 2: Airflow + dbt over the S3 data (star schema, tests), genres from Last.fm.
 - Stage 3: Iceberg tables on S3, Athena, a Spark backfill.
 - Stage 4: Kafka + Flink for live "today" counts.
 - Stage 5: Kubernetes (kind/k3d), Prometheus + Grafana.
 - Stage 6: BigQuery or Snowflake copies; Apple Music.
-- Ask AWS Support to allow GitHub OIDC so merges can deploy themselves.
