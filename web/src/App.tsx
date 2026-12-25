@@ -6,7 +6,7 @@ import { Nav, type Tab } from './components/Nav'
 import { Skeleton } from './components/States'
 import { finishLogin, getToken } from './lib/api'
 import { type AlbumKey, OpenAlbum, albumInPath, albumPath } from './lib/album'
-import { type BattleRoute, OpenBattle, type OpenBattleOptions, battleInPath, battlePath } from './lib/battles'
+import { type BattleRoute, OpenBattle, battleInPath, battlePath } from './lib/battles'
 import { OpenArtist, artistInPath, artistPath } from './lib/artist'
 import { OpenFriend, dropOldInvite, friendInPath, friendPath } from './lib/friends'
 import { fadeTransition } from './lib/motion'
@@ -140,8 +140,8 @@ export function App() {
     scrollTo.current = 0
   }, [])
 
-  const openBattle = useCallback((to: BattleRoute, options?: OpenBattleOptions) => {
-    push({ battle: true, play: options?.play }, battlePath(to))
+  const openBattle = useCallback((to: BattleRoute) => {
+    push({ battle: true }, battlePath(to))
     setBattle(to)
     scrollTo.current = 0
   }, [])

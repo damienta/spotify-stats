@@ -21,6 +21,8 @@ export interface Settings {
   city: string
   time: TimeUnit
   contrast: Contrast
+  /** Whether battles give you a few seconds to guess, or as long as you like. */
+  battleTimer: boolean
 }
 
 const KEY = 'spotify-stats.settings'
@@ -30,6 +32,7 @@ const DEFAULTS: Settings = {
   city: 'London',
   time: 'minutes',
   contrast: 'normal',
+  battleTimer: true,
 }
 // Everything is sized in rem, so changing the root font size scales the whole app.
 const ROOT_SIZE: Record<TextSize, string> = { normal: '100%', large: '112.5%', larger: '125%' }

@@ -6,15 +6,8 @@ export interface BattleRoute {
   id?: string
 }
 
-export interface OpenBattleOptions {
-  /** A battle that has just started: play its rounds before showing the ending. */
-  play?: boolean
-}
-
 /** Opens a battle page from anywhere in the app; App provides it. */
-export const OpenBattle = createContext<(to: BattleRoute, options?: OpenBattleOptions) => void>(
-  () => {},
-)
+export const OpenBattle = createContext<(to: BattleRoute) => void>(() => {})
 
 export const useOpenBattle = () => useContext(OpenBattle)
 

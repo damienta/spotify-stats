@@ -17,6 +17,7 @@ import type {
   Me,
   NowPlaying,
   Recent,
+  Side,
 } from './types'
 
 // A 4xx won't fix itself on retry (not built yet, reconnect needed); anything else might.
@@ -237,8 +238,9 @@ export function useBattle(id: string) {
     queryKey: ['friends', 'battle', id],
     queryFn: () => api<Battle>(`/battles/${encodeURIComponent(id)}`),
     retry,
-    // A finished battle never changes.
-    staleTime: Infinity,
+    // The rounds never change, but your friend may have played since.
+    staleTime: 60_000,
+    refetchOnWindowFocus: (query) => query.state.data?.outcome === 'waiting',
   })
 }
 
@@ -250,6 +252,26 @@ export function useStartBattle() {
       api<Battle>('/battles', { method: 'POST', body: { friend_id: friendId, rounds } }),
     onSuccess: (battle) => {
       client.setQueryData(['friends', 'battle', battle.id], battle)
+      return client.invalidateQueries({ queryKey: ['friends', 'battles'] })
+    },
+  })
+}
+
+/** Send who you thought won each round (null: out of time). Counts once. */
+export function useSaveGuesses(id: string) {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: (guesses: (Side | null)[]) =>
+      api<Battle>(`/battles/${encodeURIComponent(id)}/guesses`, { method: 'POST', body: { guesses } })
+        // Already played, say on your phone: that go counts, so show it.
+        .catch((error) => {
+          if (error instanceof ApiError && error.status === 409) {
+            return api<Battle>(`/battles/${encodeURIComponent(id)}`)
+          }
+          throw error
+        }),
+    onSuccess: (battle) => {
+      client.setQueryData(['friends', 'battle', id], battle)
       return client.invalidateQueries({ queryKey: ['friends', 'battles'] })
     },
   })

@@ -188,6 +188,17 @@ A special round is a twist on a normal one, so the data is the same. Two or thre
 
 Your guesses get their own score ("You guessed 3 of 4"). They don't change who wins the battle.
 
+## The guessing game (25 December, replaces "show the answer straight away")
+
+- Each round shows the question and some music, then you tap who you think won within **8 seconds**
+  (or with no timer). The clock waits for the pictures. Then the numbers, right or wrong, the roast.
+- **Most right guesses wins.** Both friends guess the same rounds, whenever suits them; the result
+  stays hidden until you've played. Average Joe can't guess, so beating him takes 6 of 10.
+- Whose listening won is still shown at the end, with the awards and verdict.
+- Every round has up to three examples a side, the same number each, and never the answer.
+- Neither person wins more than 70% of the rounds where possible, so always tapping one name
+  doesn't work. When one person leads nearly everything, some battles are still 8-2.
+
 ## 1. Your decisions
 
 | # | Question | Default | Your change |

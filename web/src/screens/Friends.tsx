@@ -14,6 +14,7 @@ import { useOpenBattle } from '@/lib/battles'
 import { useOpenFriend } from '@/lib/friends'
 import {
   useAcceptRequest,
+  useBattles,
   useCodePreview,
   useDropRequest,
   useFriendCode,
@@ -358,6 +359,8 @@ function FriendItem({ friend }: { friend: Friend }) {
 
 function BattleCard() {
   const openBattle = useOpenBattle()
+  const battles = useBattles()
+  const waiting = battles.data?.battles.filter((b) => b.outcome === 'your_turn' && !b.opponent.is_bot).length
   return (
     <SpotlightCard className="flex flex-wrap items-center gap-4 p-5">
       <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-accent/15 text-accent">
@@ -366,7 +369,9 @@ function BattleCard() {
       <div className="min-w-0 flex-1 basis-52">
         <p className="font-bold">Battles</p>
         <p className="text-sm text-muted">
-          Your listening against a friend's, or Average Joe's, over a few random rounds.
+          {waiting
+            ? `${waiting} ${waiting === 1 ? 'battle is' : 'battles are'} waiting for you to play.`
+            : "Your listening against a friend's, or Average Joe's. Guess who wins each round."}
         </p>
       </div>
       <Button onClick={() => openBattle({})}>Battle</Button>

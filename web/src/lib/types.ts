@@ -293,7 +293,10 @@ export interface Opponent {
   is_bot: boolean
 }
 
-/** A battle's result, as listed. */
+/** Most right guesses wins; against the bot, reaching `target` does. */
+export type Outcome = 'your_turn' | 'waiting' | 'won' | 'lost' | 'drawn'
+
+/** A battle, as listed. `winner` and `score` are whose listening won, not who guessed best. */
 export interface BattleResult {
   id: string
   opponent: Opponent
@@ -302,15 +305,29 @@ export interface BattleResult {
   /** null: a draw. */
   winner: Side | null
   score: Record<Side, number>
+  /** How many rounds. */
+  length: number
+  /** Rounds guessed right; null until played. */
+  you_guessed: number | null
+  they_guessed: number | null
+  /** Against the bot: how many right guesses win. */
+  target: number | null
+  outcome: Outcome
+}
+
+/** A bit of music, to find a picture for. */
+export interface BattleExample {
+  kind: 'artist' | 'track' | 'album'
+  name: string
+  track_id: string | null
 }
 
 export interface BattleScore {
   shown: string
   detail: string
-  /** The artist, song or album it's about, if any. */
-  kind: 'artist' | 'track' | 'album' | null
-  name: string | null
-  track_id: string | null
+  /** Shown while guessing: some music, and what it is. Never the answer. */
+  hint: string
+  examples: BattleExample[]
 }
 
 export interface BattleRound {

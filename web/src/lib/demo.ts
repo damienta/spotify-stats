@@ -3,7 +3,7 @@
 
 // Used only inside functions, so the import cycle with api.ts is safe.
 import { ApiError } from './api'
-import type { Battle } from './types'
+import type { Battle, Outcome } from './types'
 
 const DEMO_KEY = 'spotify-stats.demo'
 
@@ -398,10 +398,14 @@ function friends(path: string, method: string, body: { code?: string }): unknown
 // deals some of its rounds, with the opponent's name put in.
 const demoBattles: Battle[] = []
 
-async function battles(path: string, method: string, body: { friend_id?: string | null; rounds?: number }) {
+async function battles(
+  path: string,
+  method: string,
+  body: { friend_id?: string | null; rounds?: number; guesses?: (string | null)[] },
+) {
   const opponentIds = [null, ...(demoState.share ? demoState.friends.filter((id) => person(id)!.sharing) : [])]
   const mine = demoBattles.filter((b) => opponentIds.includes(b.opponent.user_id))
-  if (method === 'POST') {
+  if (path === '/battles' && method === 'POST') {
     const id = body.friend_id ?? null
     if (!opponentIds.includes(id)) throw new ApiError(404, 'not found')
     const { default: played } = await import('./demoBattle.json')
@@ -423,20 +427,34 @@ async function battles(path: string, method: string, body: { friend_id?: string 
       rounds,
       score,
       winner: score.a === score.b ? null : score.a > score.b ? 'a' : 'b',
+      length: rounds.length,
+      you_guessed: null,
+      // Friends play the moment you do.
+      they_guessed: id ? Math.round(rounds.length * (0.4 + Math.random() * 0.4)) : null,
+      target: id ? null : Math.ceil(rounds.length * 0.6),
+      outcome: 'your_turn',
     })
     return demoBattles[0]
   }
   if (path === '/battles') {
     const records = opponentIds.flatMap((id) => {
-      const with_ = mine.filter((b) => b.opponent.user_id === id)
+      const with_ = mine.filter((b) => b.opponent.user_id === id && b.outcome !== 'your_turn')
       if (!with_.length) return []
-      const count = (winner: 'a' | 'b' | null) => with_.filter((b) => b.winner === winner).length
-      return [{ ...with_[0].opponent, won: count('a'), lost: count('b'), drawn: count(null) }]
+      const count = (outcome: Outcome) => with_.filter((b) => b.outcome === outcome).length
+      return [{ ...with_[0].opponent, won: count('won'), lost: count('lost'), drawn: count('drawn') }]
     })
     return { battles: mine.slice(0, 20), records }
   }
-  const found = mine.find((b) => `/battles/${b.id}` === path)
+  const found = mine.find((b) => path.startsWith(`/battles/${b.id}`))
   if (!found) throw new ApiError(404, 'not found')
+  if (body.guesses) {
+    const right = body.guesses.filter((g, i) => g === found.rounds[i].winner).length
+    const toBeat = found.target ?? (found.they_guessed ?? 0) + 1
+    const drawn = !found.target && right === found.they_guessed
+    const played: Battle = { ...found, you_guessed: right, outcome: drawn ? 'drawn' : right >= toBeat ? 'won' : 'lost' }
+    demoBattles[demoBattles.indexOf(found)] = played
+    return played
+  }
   return found
 }
 

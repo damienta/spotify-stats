@@ -57,9 +57,15 @@ function OpponentItem({
 
 function PastItem({ battle }: { battle: BattleResult }) {
   const open = useOpenBattle()
-  const { you, winner, score, opponent } = battle
-  const them = you === 'a' ? 'b' : 'a'
-  const outcome = !winner ? 'Draw' : winner === you ? 'Won' : 'Lost'
+  const { opponent, outcome, you_guessed: mine, they_guessed: theirs, length } = battle
+  const score = opponent.is_bot ? `${mine} of ${length}` : `${mine} – ${theirs}`
+  const result = {
+    your_turn: 'Your turn',
+    waiting: 'Waiting',
+    won: `Won ${score}`,
+    lost: `Lost ${score}`,
+    drawn: `Draw ${score}`,
+  }[outcome]
   return (
     <li>
       <button
@@ -72,8 +78,15 @@ function PastItem({ battle }: { battle: BattleResult }) {
           <span className="block truncate text-sm font-semibold">{opponent.display_name}</span>
           <span className="block text-xs text-muted">{battleDate(battle.id)}</span>
         </span>
-        <span className={cn('text-sm font-bold tabular', outcome === 'Won' && 'text-accent')}>
-          {outcome} {score[you]} – {score[them]}
+        <span
+          className={cn(
+            'text-sm font-bold tabular',
+            outcome === 'won' && 'text-accent',
+            outcome === 'waiting' && 'text-muted',
+            outcome === 'your_turn' && 'rounded-full bg-accent px-3 py-1 text-black',
+          )}
+        >
+          {result}
         </span>
         <ChevronRight className="size-4 text-faint" />
       </button>
@@ -109,7 +122,7 @@ export function Battles({ with: opponent }: { with?: string }) {
           <BlurText text="Battles" delay={0} />
         </h1>
         <p className="text-sm text-muted">
-          Your listening against theirs, in random rounds. Real numbers, unkind comments.
+          Guess whose listening wins each round. Real numbers, unkind comments.
         </p>
       </div>
       <div className="grid gap-8 lg:grid-cols-2">
@@ -161,7 +174,7 @@ export function Battles({ with: opponent }: { with?: string }) {
               onClick={() =>
                 start.mutate(
                   { friendId: chosen.user_id, rounds: length },
-                  { onSuccess: (b) => open({ id: b.id }, { play: true }) },
+                  { onSuccess: (b) => open({ id: b.id }) },
                 )
               }
             >
