@@ -99,13 +99,60 @@ def test_both_players_see_the_same_battle_from_their_own_side(client):
     assert listed(client)["battles"][0]["id"] == listed(client, "bob")["battles"][0]["id"]
 
 
-def test_the_record_counts_from_each_side(client):
-    results = [fight(client).json() for _ in range(3)]
-    won = sum(r["winner"] == "a" for r in results)
-    lost = sum(r["winner"] == "b" for r in results)
-    (mine,), (theirs,) = listed(client)["records"], listed(client, "bob")["records"]
-    assert (mine["won"], mine["lost"], mine["drawn"]) == (won, lost, 3 - won - lost)
-    assert (theirs["won"], theirs["lost"]) == (lost, won)
+def guess(client, battle, right, me="alice"):
+    """Get the first `right` rounds right, run out of time on the next, and the rest wrong."""
+    wrong = {"a": "b", "b": "a"}
+    guesses = [
+        r["winner"] if n < right else wrong[r["winner"]] for n, r in enumerate(battle["rounds"])
+    ]
+    if right < len(guesses):
+        guesses[right] = None
+    return client.post(
+        f"/battles/{battle['id']}/guesses", json={"guesses": guesses}, headers=auth(me)
+    )
+
+
+def test_most_right_guesses_wins_and_it_waits_for_both(client):
+    battle = fight(client).json()
+    assert (battle["outcome"], battle["you_guessed"], battle["length"]) == ("your_turn", None, 5)
+
+    mine = guess(client, battle, 3).json()
+    assert (mine["outcome"], mine["you_guessed"], mine["they_guessed"]) == ("waiting", 3, None)
+    assert mine["rounds"] == battle["rounds"]
+    bobs = listed(client, "bob")
+    assert (bobs["battles"][0]["outcome"], bobs["battles"][0]["they_guessed"]) == ("your_turn", 3)
+    assert bobs["records"] == listed(client)["records"] == []
+
+    theirs = guess(client, battle, 4, "bob").json()
+    assert (theirs["outcome"], theirs["you_guessed"], theirs["they_guessed"]) == ("won", 4, 3)
+    assert listed(client)["battles"][0]["outcome"] == "lost"
+    (a,), (b,) = listed(client)["records"], listed(client, "bob")["records"]
+    assert (a["won"], a["lost"], b["won"], b["lost"]) == (0, 1, 1, 0)
+
+    again = fight(client).json()
+    guess(client, again, 2)
+    assert guess(client, again, 2, "bob").json()["outcome"] == "drawn"
+
+
+def test_guesses_count_once_and_are_checked(client):
+    battle = fight(client).json()
+    url = f"/battles/{battle['id']}/guesses"
+    assert client.post(url, json={"guesses": ["a"]}, headers=auth()).status_code == 422
+    assert client.post(url, json={"guesses": ["c"] * 5}, headers=auth()).status_code == 422
+    assert guess(client, battle, 5, "carol").status_code == 404
+    assert guess(client, battle, 1).status_code == 200
+    assert guess(client, battle, 5).status_code == 409
+    assert listed(client)["battles"][0]["you_guessed"] == 1
+    for part in (f"{battle['id']}%23a", battle["id"][:8]):
+        assert client.get(f"/battles/{part}", headers=auth()).status_code == 404
+
+
+@pytest.mark.parametrize(("right", "outcome"), [(5, "lost"), (6, "won")])
+def test_beating_the_bot_takes_six_of_ten(client, right, outcome):
+    battle = client.post("/battles", json={}, headers=auth()).json()
+    assert battle["target"] == 6
+    assert guess(client, battle, right).json()["outcome"] == outcome
+    assert listed(client)["records"][0][outcome] == 1
 
 
 def test_anyone_can_battle_the_bot_and_its_labelled(client):
@@ -134,7 +181,7 @@ def test_strangers_and_friends_not_sharing_cant_be_battled(client):
 
 
 def test_removing_a_friend_deletes_your_battles_together(client):
-    fight(client)
+    guess(client, fight(client).json(), 2)
     client.post("/battles", json={}, headers=auth())
     client.delete("/friends/bob", headers=auth())
     friends().add("alice", "bob")
@@ -143,7 +190,9 @@ def test_removing_a_friend_deletes_your_battles_together(client):
 
 
 def test_deleting_your_account_leaves_nothing_behind(client):
-    fight(client)
+    battle = fight(client).json()
+    guess(client, battle, 2)
+    guess(client, battle, 2, "bob")
     client.post("/battles", json={}, headers=auth())
     assert client.delete("/me", headers=auth()).status_code == 204
     assert boto3.resource("dynamodb").Table("friends").scan()["Items"] == []

@@ -33,6 +33,7 @@ GET /friends/leaderboard                 me and my friends by minutes this week
 POST /battles {friend_id, rounds}        battle a friend, or Average Joe without a friend_id
 GET /battles                             my past battles and my record against each opponent
 GET /battles/{id}                        one battle: its rounds, winner, awards and verdict
+POST /battles/{id}/guesses {guesses}     who I think won each round (once); most right wins
 """
 
 from __future__ import annotations
@@ -882,6 +883,11 @@ class NewBattle(BaseModel):
     rounds: Literal[5, 10, 15] = 10
 
 
+class Guesses(BaseModel):
+    # A side for each round, or null where time ran out.
+    guesses: list[Literal["a", "b"] | None] = Field(max_length=15)
+
+
 def _battle_profile(s3: Any, bucket: str, user_id: str) -> dict[str, Any] | None:
     try:
         return unpack(s3.get_object(Bucket=bucket, Key=battle_profile_key(user_id))["Body"].read())
@@ -959,23 +965,48 @@ def list_battles(
     mine = [_shown(b, names[b["opponent"]]) for b in battles.of(user_id) if b["opponent"] in names]
     records: dict[str | None, dict[str, Any]] = {}
     for b in mine:
+        if b["outcome"] in ("your_turn", "waiting"):
+            continue
         record = records.setdefault(
             b["opponent"]["user_id"], {**b["opponent"], "won": 0, "lost": 0, "drawn": 0}
         )
-        outcome = "drawn" if not b["winner"] else "won" if b["winner"] == b["you"] else "lost"
-        record[outcome] += 1
+        record[b["outcome"]] += 1
     return {"battles": mine[:20], "records": list(records.values())}
+
+
+def _find_battle(
+    user_id: str, users: UsersTable, friends: FriendsTable, battles: BattlesTable, battle_id: str
+) -> tuple[dict[str, Any], str]:
+    """A battle of mine, and its opponent's name. A 404 if they've gone, or sharing is off."""
+    names = _opponents(user_id, users, friends)
+    found = battles.get(user_id, battle_id)
+    if found is None or found["opponent"] not in names:
+        raise HTTPException(404, "not found")
+    return found, names[found["opponent"]]
 
 
 @app.get("/battles/{battle_id}")
 def get_battle(
     user_id: UserIdDep, users: UsersDep, friends: FriendsDep, battles: BattlesDep, battle_id: str
 ) -> dict[str, Any]:
-    names = _opponents(user_id, users, friends)
-    found = battles.get(user_id, battle_id)
-    if found is None or found["opponent"] not in names:
-        raise HTTPException(404, "not found")
-    return _shown(found, names[found["opponent"]])
+    return _shown(*_find_battle(user_id, users, friends, battles, battle_id))
+
+
+@app.post("/battles/{battle_id}/guesses")
+def save_guesses(
+    user_id: UserIdDep,
+    users: UsersDep,
+    friends: FriendsDep,
+    battles: BattlesDep,
+    battle_id: str,
+    body: Guesses,
+) -> dict[str, Any]:
+    found, name = _find_battle(user_id, users, friends, battles, battle_id)
+    if len(body.guesses) != len(found["rounds"]):
+        raise HTTPException(422, "one guess for each round")
+    if not battles.guess(user_id, found, body.guesses):
+        raise HTTPException(409, "you've already played this one")
+    return _shown(battles.get(user_id, battle_id), name)
 
 
 handler = Mangum(app, lifespan="off")
