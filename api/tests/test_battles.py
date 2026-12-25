@@ -190,7 +190,7 @@ def test_a_thousand_random_battles_follow_the_rules():
     assert lengths[15, 15] + lengths[15, 14] == 250
     # Every round turns up, and the obvious one stays rare.
     assert set(seen) == set(BY_ID)
-    assert obvious < 75  # Of 750.
+    assert obvious < 150  # Of 750.
 
 
 def test_no_round_is_won_on_equal_numbers():

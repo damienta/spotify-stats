@@ -386,12 +386,16 @@ def commitment_issues(d: Draw) -> Scores:
 
 def main_character(d: Draw) -> Scores:
     def score(me: Side, _: Side) -> Score | None:
+        by_day: dict[int, Counter[str]] = defaultdict(Counter)
+        for at, s, sec in me.plays:
+            by_day[at // DAY][me.artist_of(s)] += sec
+        day_plays = Counter(at // DAY for at, *_ in me.plays)
         months: dict[tuple[int, int], Counter[str]] = defaultdict(Counter)
         plays: Counter[tuple[int, int]] = Counter()
-        for at, s, sec in me.plays:
-            day = EPOCH + timedelta(days=at // DAY)
-            months[(day.year, day.month)][me.artist_of(s)] += sec
-            plays[(day.year, day.month)] += 1
+        for n, artists in by_day.items():
+            day = EPOCH + timedelta(days=n)
+            months[(day.year, day.month)].update(artists)
+            plays[(day.year, day.month)] += day_plays[n]
         best = max(
             (
                 (artists[key] / sum(artists.values()), month, key)
@@ -598,7 +602,7 @@ def draw_rounds(
     drawn: list[dict[str, Any]] = []
 
     def attempt(round_: Round, close: float) -> bool:
-        for avoid in (used | last_artists, used):
+        for avoid in (used | last_artists, used) if last_artists - used else (used,):
             scores = round_.play(Draw(a, b, rng, avoid))
             if not scores or {s.artist for s in scores} & avoid:
                 continue
