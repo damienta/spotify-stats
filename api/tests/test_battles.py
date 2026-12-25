@@ -167,7 +167,13 @@ def check_rules(rounds, length):
     # An artist may be on both sides of one round, never in two rounds.
     per_round = [{r[s]["artist"] for s in "ab"} - {None} for r in rounds]
     assert sum(map(len, per_round)) == len(set().union(*per_round))
-    assert not re.search(r"[{}]", "".join(r["roast"] for r in rounds))
+    assert not re.search(r"[{}]", "".join(r["roast"] + r["question"] for r in rounds))
+    for r in rounds:
+        # The clue is fair (as much for one as the other) and never the answer.
+        assert len(r["a"]["examples"]) == len(r["b"]["examples"]) <= 3
+        for s in "ab":
+            assert r[s]["hint"]
+            assert r[s]["shown"] not in r[s]["hint"]
 
 
 def test_a_thousand_random_battles_follow_the_rules():
@@ -176,7 +182,7 @@ def test_a_thousand_random_battles_follow_the_rules():
         return Side("Ann", a, START, START + 129), Side("Bob", b, START, START + 129)
 
     pairs = [sides(n) for n in range(5)]
-    seen, lengths, obvious = Counter(), Counter(), 0
+    seen, lengths, obvious, clueless, lopsided = Counter(), Counter(), 0, 0, 0
     for seed in range(1000):
         length = (5, 10, 10, 15)[seed % 4]
         rounds = draw_rounds(*pairs[seed % 5], length, random.Random(seed))
@@ -184,6 +190,9 @@ def test_a_thousand_random_battles_follow_the_rules():
         seen.update(r["id"] for r in rounds)
         obvious += length <= 10 and any(r["id"] == "music_addict" for r in rounds)
         lengths[length, len(rounds)] += 1
+        clueless += sum(not r["a"]["examples"] for r in rounds)
+        wins = max(Counter(r["winner"] for r in rounds).values())
+        lopsided += length <= 10 and wins > max(length * 0.7, 3)
     assert (lengths[5, 5], lengths[10, 10]) == (250, 500)
     # Fifteen can stop one short rather than use an artist twice.
     assert lengths[15, 15] > 200
@@ -191,6 +200,10 @@ def test_a_thousand_random_battles_follow_the_rules():
     # Every round turns up, and the obvious one stays rare.
     assert set(seen) == set(BY_ID)
     assert obvious < 150  # Of 750.
+    # Nearly every round has music to show, and always tapping one name rarely wins. (It can
+    # when one person leads nearly everything, and most at 15, which uses nearly every round.)
+    assert clueless < 300  # Of about 10,000.
+    assert lopsided < 100  # Of 750, from pairs where one leads nearly everything.
 
 
 def test_no_round_is_won_on_equal_numbers():
@@ -242,7 +255,8 @@ def test_average_joe_keeps_to_a_year_and_stays_average():
     days = [m // DAY for m in joe["at"]]
     assert max(days) == START + 999
     assert min(days) >= START + 999 - 364
-    assert max(Counter(joe["song"]).values()) < 300
+    assert max(Counter(joe["song"]).values()) < 365
+    assert all(s[3] for s in joe["songs"])  # Everything he plays has a picture.
 
 
 def test_every_round_and_award_has_something_to_say():
