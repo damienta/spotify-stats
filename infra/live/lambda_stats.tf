@@ -57,6 +57,13 @@ data "aws_iam_policy_document" "stats" {
     resources = ["${aws_s3_bucket.data.arn}/listens/*"]
   }
 
+  # Each person's plays in the compact form battles compare (stats_jobs.battle_profile).
+  statement {
+    sid       = "WriteBattleProfiles"
+    actions   = ["s3:PutObject"]
+    resources = ["${aws_s3_bucket.data.arn}/battle/user=*"]
+  }
+
   # The shared cache of Spotify pictures and links (stats_ingest.catalog). Delete is for the
   # small files the API leaves under catalog/found/, once they're merged in.
   statement {

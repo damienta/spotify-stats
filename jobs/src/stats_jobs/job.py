@@ -30,10 +30,12 @@ from stats_ingest.export import parse_records
 from stats_ingest.storage import (
     SSM_PREFIX,
     UsersTable,
+    battle_profile_key,
     env,
     listens_prefix,
     spotify_config_from_ssm,
 )
+from stats_jobs.battle_profile import battle_profile, pack
 from stats_jobs.catalog import Catalog, enrich, spotify_fetch
 from stats_jobs.concerts import (
     SSM_KEY_NAME,
@@ -207,6 +209,7 @@ def run_user(
                 }
             )
     removed = remove_old_pages(stats_table, user_id, set(documents))
+    s3.put_object(Bucket=bucket, Key=battle_profile_key(user_id), Body=pack(battle_profile(con)))
 
     # Merge every poll file into one Parquet, then delete only the files that were merged:
     # a poll that lands meanwhile is picked up next run.

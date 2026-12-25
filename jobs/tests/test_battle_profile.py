@@ -1,0 +1,46 @@
+import gzip
+import json
+
+from stats_jobs.battle_profile import battle_profile, pack
+from stats_jobs.stats import connect
+
+
+def write(path, rows):
+    base = {"user_id": "u1", "album_name": "Album", "source": "export"}
+    path.write_text(
+        "".join(json.dumps({**base, "listen_id": str(n), **r}) + "\n" for n, r in enumerate(rows)),
+        encoding="utf-8",
+    )
+    return connect(path)
+
+
+def play(at, track, artist="Nova Lane", ms=200_000, track_id="t1"):
+    return {
+        "played_at": at,
+        "track_name": track,
+        "artist_name": artist,
+        "ms_played": ms,
+        "track_id": track_id,
+    }
+
+
+def test_names_are_kept_once_and_times_are_on_the_listeners_clock(tmp_path):
+    con = write(
+        tmp_path / "l.jsonl",
+        [
+            play("2026-07-01T23:30:00Z", "Two", track_id="t2"),
+            play("2026-01-01T00:10:00Z", "One"),
+            play("2026-01-01T00:20:00Z", "One", track_id="other-release"),
+            play("2026-01-02T00:00:00Z", "Skipped", ms=5_000),
+        ],
+    )
+
+    p = json.loads(gzip.decompress(pack(battle_profile(con))))
+
+    assert p["artists"] == ["Nova Lane"]
+    assert p["albums"] == [["Album", 0]]
+    assert p["songs"] == [["One", 0, 0, "t1"], ["Two", 0, 0, "t2"]]
+    assert p["song"] == [0, 0, 1]
+    assert p["sec"] == [200, 200, 200]
+    # 23:30 UTC in July is 00:30 in London, the next day.
+    assert [m % 1440 for m in p["at"]] == [10, 20, 30]

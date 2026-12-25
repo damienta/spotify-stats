@@ -1,0 +1,254 @@
+# ruff: noqa: E501
+import random
+import re
+from collections import Counter
+
+import pytest
+
+from stats_api import battles
+from stats_api.average_joe import average_joe
+from stats_api.battles import (
+    DAY,
+    LENGTHS,
+    ROUNDS,
+    Draw,
+    NotEnough,
+    Side,
+    battle,
+    decide,
+    draw_rounds,
+)
+from stats_api.roasts import AWARD_LINES, ROASTS
+
+BY_ID = {r.id: r for r in ROUNDS}
+START = 20_000  # A day in 2024.
+
+
+def profile(plays):
+    """From (day, minute, artist, song, seconds) or the same with an album."""
+    artists, albums, songs, rows = {}, {}, {}, []
+    for day, minute, artist, song, sec, *album in plays:
+        a = artists.setdefault(artist, len(artists))
+        b = albums.setdefault((album[0] if album else f"{artist} LP", a), len(albums))
+        s = songs.setdefault((song, a, b, f"id-{song}"), len(songs))
+        rows.append(((START + day) * DAY + minute, s, sec))
+    rows.sort()
+    return {
+        "artists": list(artists),
+        "albums": [list(k) for k in albums],
+        "songs": [list(k) for k in songs],
+        "at": [r[0] for r in rows],
+        "song": [r[1] for r in rows],
+        "sec": [r[2] for r in rows],
+    }
+
+
+def side(name, plays):
+    return Side(name, profile(plays), START, START + 400)
+
+
+def play(round_id, a, b, used=(), seed=1):
+    scores = BY_ID[round_id].play(
+        Draw(side("Ann", a), side("Bob", b), random.Random(seed), set(used))
+    )
+    return scores and (scores[0].value, scores[1].value)
+
+
+def many(n, artist, song="Song", day=0, minute=600, sec=200, album=None):
+    extra = [] if album is None else [album]
+    return [(day, minute + i * 4, artist, song, sec, *extra) for i in range(n)]
+
+
+A = many(12, "Both") + many(3, "Mine", "M1", day=1) + many(1, "Mine", "M2", day=2)
+B = many(20, "Both") + many(4, "Yours", "Y1", day=1)
+
+
+@pytest.mark.parametrize(
+    ("round_id", "a", "b", "expected"),
+    [
+        # Rank 1 is shared, so it's rank 2.
+        ("biggest_fan", A + many(8, "Both", day=3) + many(11, "Mine"), B + many(11, "Yours") + many(2, "Mine"), (0, 400)),
+        ("biggest_fan", A, B, None),  # Four plays isn't a favourite.
+        ("stalker", A, B, (12 * 200, 20 * 200)),
+        ("repeat_offender", A, B, (12, 20)),
+        ("obsession", A, B, (2400, 4000)),
+        ("dedicated_fan", A, B, None),
+        ("music_addict", A, B, (3200, 4800)),
+        ("music_twin", A, B, (12 / 16, 20 / 24)),
+        ("shared_obsession", A, B, (2400, 4000)),
+        ("secret_admirer", A, B, None),
+        ("secret_admirer", many(11, "Mine") + many(2, "Yours"), many(11, "Yours") + many(1, "Mine"), (2, 1)),
+        ("musical_betrayal", A, B, (800, 800)),
+        ("taste_thief", A, B, None),
+        ("opposites", A, B, (1, 1)),
+        ("three_am", many(3, "X", minute=60) + many(1, "X"), B, (0.75, 0)),
+        ("repeat_button", A, B, (12, 20)),
+        ("one_hit_wonder", many(1, "Once") + many(5, "X", day=300), B, (1, 0)),
+        ("commitment_issues", A + many(2, "Two"), B, (1, 0)),
+        ("main_character", A, B, None),
+        ("main_character", many(45, "X") + many(15, "Y", day=1), many(60, "Z"), (0.75, 1)),
+        ("one_album_wonder", many(3, "X", album="LP") + many(9, "X", "S2", 1, album=""), B, (600, 4000)),
+        ("musical_hoarder", A, B, (3, 2)),
+        ("commitment_award", A, B, (1, 0)),
+        ("biggest_devotee", A, B, (2400, 4000)),
+        ("biggest_devotee", many(9, "Both"), B, None),
+        ("artist_rivalry", A, B, (12, 20)),
+        ("artist_collector", A, B, (2, 2)),
+        ("ultimate_fan", A, B, (12 / 16, 20 / 24)),
+    ],
+)  # fmt: skip
+def test_rounds_count_the_right_thing(round_id, a, b, expected):
+    assert play(round_id, a, b) == (expected and pytest.approx(expected))
+
+
+def test_one_hit_wonder_only_counts_artists_from_over_three_months_ago():
+    plays = many(1, "Old") + many(1, "New", day=390) + many(5, "Regular", day=399)
+    assert play("one_hit_wonder", plays, plays) == (1, 1)
+
+
+def test_dedicated_fan_is_days_in_a_row():
+    fan = [p for d in (0, 1, 2, 5, 6) for p in many(1, "Yours", day=d)] + many(10, "Mine", "M")
+    owner = many(10, "Yours", "Y") + many(1, "Mine")
+    assert play("dedicated_fan", fan, owner) == (3, 1)
+
+
+def test_morning_person_is_the_earliest_and_ignores_the_night_before():
+    early = [p for d in range(5) for p in many(1, "X", day=d, minute=420)]
+    early += many(1, "X", day=0, minute=30)
+    late = [p for d in range(5) for p in many(1, "X", day=d, minute=600)]
+    assert play("morning_person", early, late) == (420, 600)
+    a, b = BY_ID["morning_person"].play(Draw(side("A", early), side("B", late), random, set()))
+    assert a.shown == "07:00"
+    assert decide(BY_ID["morning_person"], a, b) == "a"
+    assert play("morning_person", early[:4], late) is None
+
+
+def test_marathon_stops_at_a_half_hour_break_and_crosses_midnight():
+    night = [(0, 1430, "X", "S", 600), (1, 0, "X", "S", 600), (1, 10, "X", "S", 600)]
+    after = [(1, 60, "X", "S", 600)]
+    # Finishes at 23:50, 00:00 and 00:10; the next starts at 00:50.
+    assert play("marathon", night + after, night[:1]) == (40 - 10, 10)
+
+
+def test_too_close_or_too_small_has_no_winner():
+    fan = BY_ID["biggest_fan"]
+    score = lambda v: battles.Score(v, str(v))  # noqa: E731
+    assert decide(fan, score(10_000), score(9_600)) is None
+    assert decide(fan, score(10_000), score(9_000)) == "a"
+    assert decide(fan, score(100), score(0)) is None
+
+
+def listener(seed, days=200, offset=0):
+    """A made-up person. How much and how widely they listen varies, as it does for people."""
+    rng = random.Random(seed)
+    artists, busiest = rng.randrange(40, 120), rng.randrange(8, 40)
+    names = [f"Artist {n + offset}" for n in range(artists)]
+    plays = []
+    for day in range(days):
+        minute = rng.randrange(1000)
+        for _ in range(rng.randrange(4, busiest)):
+            artist = names[min(int(rng.expovariate(0.08)), artists - 1)]
+            if rng.random() < 0.02:  # Something a friend put on.
+                artist = f"Artist {rng.randrange(60)}"
+            minute += rng.randrange(3, 9)
+            plays.append((day, minute, artist, f"{artist} {rng.randrange(6)}", 200))
+    binge = rng.randrange(3, 15)
+    plays += many(binge, names[3], f"{names[3]} 0", day=days // 2, minute=1100)
+    return profile(plays)
+
+
+def check_rules(rounds, length):
+    assert len(rounds) <= length
+    ids = [r["id"] for r in rounds]
+    assert len(set(ids)) == len(ids)
+    # Fifteen rounds can need a second one from a family; ten shouldn't.
+    if length <= 10:
+        assert max(Counter(BY_ID[i].family for i in ids).values()) == 1
+    # An artist may be on both sides of one round, never in two rounds.
+    per_round = [{r[s]["artist"] for s in "ab"} - {None} for r in rounds]
+    assert sum(map(len, per_round)) == len(set().union(*per_round))
+    assert not re.search(r"[{}]", "".join(r["roast"] for r in rounds))
+
+
+def test_a_thousand_random_battles_follow_the_rules():
+    def sides(n):
+        a, b = listener(n, days=130), listener(n + 100, days=130, offset=n * 12)
+        return Side("Ann", a, START, START + 129), Side("Bob", b, START, START + 129)
+
+    pairs = [sides(n) for n in range(5)]
+    seen, lengths, obvious = Counter(), Counter(), 0
+    for seed in range(1000):
+        length = (5, 10, 10, 15)[seed % 4]
+        rounds = draw_rounds(*pairs[seed % 5], length, random.Random(seed))
+        check_rules(rounds, length)
+        seen.update(r["id"] for r in rounds)
+        obvious += length <= 10 and any(r["id"] == "music_addict" for r in rounds)
+        lengths[length, len(rounds)] += 1
+    assert (lengths[5, 5], lengths[10, 10]) == (250, 500)
+    # Fifteen can stop one short rather than use an artist twice.
+    assert lengths[15, 15] > 200
+    assert lengths[15, 15] + lengths[15, 14] == 250
+    # Every round turns up, and the obvious one stays rare.
+    assert set(seen) == set(BY_ID)
+    assert obvious < 75  # Of 750.
+
+
+def test_no_round_is_won_on_equal_numbers():
+    a = listener(1)
+    result = battle(("Ann", a), ("Bob", listener(3)), 10, random.Random(1))
+    assert all(r["a"]["shown"] != r["b"]["shown"] for r in result["rounds"])
+    with pytest.raises(NotEnough):
+        battle(("Ann", a), ("Bob", listener(1)), 10, random.Random(1))
+
+
+def test_a_rematch_brings_new_rounds():
+    a, b = ("Ann", listener(1)), ("Bob", listener(2, offset=5))
+    first = battle(a, b, 5, random.Random(1))
+    again = battle(a, b, 5, random.Random(2), last=first)
+    assert not {r["id"] for r in first["rounds"]} & {r["id"] for r in again["rounds"]}
+
+
+def test_only_days_both_have_count():
+    long, short = listener(1, days=300), listener(2, days=50)
+    result = battle(("Ann", long), ("Bob", short), 5, random.Random(1))
+    assert (result["from"], result["to"]) == ("2024-10-04", "2024-11-22")
+
+
+def test_too_little_listening_is_refused():
+    with pytest.raises(NotEnough):
+        battle(("Ann", listener(1)), ("Bob", profile(many(5, "X"))), 5, random.Random(1))
+    empty = profile([])
+    with pytest.raises(NotEnough):
+        battle(("Ann", empty), ("Bob", listener(1)), 5, random.Random(1))
+
+
+def test_average_joe_is_the_same_person_every_time():
+    you = listener(1)
+    joe = average_joe("ann", you)
+    assert joe == average_joe("ann", you)
+    assert joe["at"] == sorted(joe["at"])
+    assert {m // DAY for m in joe["at"]} <= set(range(START, START + 200))
+    assert 15 < len(joe["at"]) / 200 < 25
+    # Some of your artists, so you have something to fight over.
+    assert 10 < len(set(joe["artists"]) & set(you["artists"])) < len(you["artists"])
+    for length in LENGTHS:
+        result = battle(("Ann", you), ("Average Joe", joe), length, random.Random(length))
+        check_rules(result["rounds"], length)
+        assert len(result["rounds"]) >= min(length, 10)
+
+
+def test_average_joe_keeps_to_a_year_and_stays_average():
+    joe = average_joe("ann", listener(1, days=1000))
+    days = [m // DAY for m in joe["at"]]
+    assert max(days) == START + 999
+    assert min(days) >= START + 999 - 364
+    assert max(Counter(joe["song"]).values()) < 300
+
+
+def test_every_round_and_award_has_something_to_say():
+    assert set(ROASTS) == set(BY_ID)
+    assert set(AWARD_LINES) == set(battles.award_values(side("Ann", A)))
+    result = battle(("Ann", listener(1)), ("Bob", listener(3)), 10, random.Random(1))
+    assert result["score"]["a"] + result["score"]["b"] == 10
+    assert "{" not in result["verdict"]
+    assert all(len(lines) >= 2 for lines in (*ROASTS.values(), *AWARD_LINES.values()))

@@ -6,6 +6,7 @@ S3 data bucket layout (see infra/live/s3.tf):
     listens/user=<id>/source=export/export.parquet the user's export, cleaned
     listens/user=<id>/source=api/<t>.jsonl         listens from each poll
     listens/user=<id>/source=api/compacted.parquet poll files merged by the stats job
+    battle/user=<id>/profile.json.gz               plays in the compact form battles compare
 """
 
 from __future__ import annotations
@@ -36,6 +37,10 @@ def api_listens_key(user_id: str, fetched_at: datetime) -> str:
 
 def export_listens_key(user_id: str) -> str:
     return f"{listens_prefix(user_id)}source=export/export.parquet"
+
+
+def battle_profile_key(user_id: str) -> str:
+    return f"battle/user={user_id}/profile.json.gz"
 
 
 def artist_stat_name(name: str) -> str:
@@ -72,6 +77,7 @@ def user_prefixes(user_id: str) -> list[str]:
         f"uploads/user={user_id}/",
         f"raw/source=api/user={user_id}/",
         listens_prefix(user_id),
+        f"battle/user={user_id}/",
     ]
 
 
