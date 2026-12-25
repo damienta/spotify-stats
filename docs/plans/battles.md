@@ -1,7 +1,7 @@
 # Plan: Spotify Battles
 
 **Status, 25 December 2026: Damien said go, with screens R1 and E1. Step 1 (data, game, Average
-Joe, API) is built and in a PR, not applied. The website (step 2) is next.** This replaces
+Joe, API) and step 2 (the website) are built and in PRs, not applied. Next: play it, then the phone.** This replaces
 the earlier "most minutes in 7 days" idea.
 
 **How to edit this:** write in the "Your change" column in [Your decisions](#1-your-decisions),
@@ -285,7 +285,7 @@ battle's rounds show.
 - [x] **Step 1, data and game.** The hourly job saves a battle profile for each person. The API
       compares two and picks 5, 10 or 15 rounds from the Ready ones, with our roasts. Includes
       Average Joe. Needs an apply.
-- [ ] **Step 2, the website.** Start screen, rounds, ending, past battles, a demo battle, and all the Privacy,
+- [x] **Step 2, the website.** Start screen, rounds, ending, past battles, a demo battle, and all the Privacy,
       Terms, add-friend and Settings wording above.
 
 **Then stop, play it, and fix what's wrong.**

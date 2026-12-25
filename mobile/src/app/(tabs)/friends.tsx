@@ -62,7 +62,8 @@ function CodeCard({ first }: { first: boolean }) {
           <Text style={styles.inviteTitle}>{first ? 'Add your first friend' : 'Your friend code'}</Text>
           <Text style={styles.small}>
             Friends type it in, or scan it, to send you a request. You choose who to accept, then
-            you see each other’s top 10s, this week’s minutes and how your tastes compare.
+            you see each other’s top 10s, this week’s minutes and how your tastes compare, and can
+            battle each other.
           </Text>
         </View>
       </View>
@@ -203,6 +204,11 @@ function AddCard() {
           )}
         </View>
       )}
+      {who && !who.is_you && !who.already_friends && (
+        <Text style={styles.small}>
+          Being friends means you can battle each other, which compares your listening histories.
+        </Text>
+      )}
       {send.isError && <Problem error={send.error} onRetry={() => send.mutate(typed)} />}
     </Card>
   )
@@ -275,6 +281,11 @@ function RequestsSection() {
             <SmallButton label="Cancel" glass onPress={() => drop.mutate(r.user_id)} disabled={busy} />
           </View>
         ))}
+        {incoming.length > 0 && (
+          <Text style={styles.small}>
+            Being friends means you can battle each other, which compares your listening histories.
+          </Text>
+        )}
         {(accept.isError || drop.isError) && (
           <Text style={styles.error}>That didn’t work. Pull down and try again.</Text>
         )}

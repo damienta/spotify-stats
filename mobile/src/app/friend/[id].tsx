@@ -142,8 +142,8 @@ function RemoveFriend({ userId, name }: { userId: string; name: string }) {
     <View style={styles.confirm} accessibilityRole="alert">
       <Text style={styles.strong}>Remove {name}?</Text>
       <Text style={styles.small}>
-        You’ll stop seeing each other’s stats. They won’t be told, and you can add each other
-        again with a new link.
+        You’ll stop seeing each other’s stats, and your battles are deleted. They won’t be told, and
+        you can add each other again with a friend code.
       </Text>
       {remove.isError && (
         <Text style={styles.dangerText}>That didn’t work. Try again in a minute.</Text>

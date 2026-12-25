@@ -5,6 +5,9 @@ import type {
   AlbumPage,
   TrackPage,
   ArtistPage,
+  Battle,
+  BattleLength,
+  Battles,
   Compare,
   Friend,
   FriendSummary,
@@ -215,6 +218,40 @@ export function useCompare(userId: string) {
     queryFn: () => api<Compare>(`/friends/${encodeURIComponent(userId)}/compare`),
     retry,
     staleTime: 5 * 60_000,
+  })
+}
+
+// Battles. They share the 'friends' key too: removing someone deletes yours with them, and
+// turning sharing off hides them.
+
+export function useBattles() {
+  return useQuery({
+    queryKey: ['friends', 'battles'],
+    queryFn: () => api<Battles>('/battles'),
+    retry,
+  })
+}
+
+export function useBattle(id: string) {
+  return useQuery({
+    queryKey: ['friends', 'battle', id],
+    queryFn: () => api<Battle>(`/battles/${encodeURIComponent(id)}`),
+    retry,
+    // A finished battle never changes.
+    staleTime: Infinity,
+  })
+}
+
+/** Start a battle: with a friend, or with the bot when `friendId` is null. */
+export function useStartBattle() {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: ({ friendId, rounds }: { friendId: string | null; rounds: BattleLength }) =>
+      api<Battle>('/battles', { method: 'POST', body: { friend_id: friendId, rounds } }),
+    onSuccess: (battle) => {
+      client.setQueryData(['friends', 'battle', battle.id], battle)
+      return client.invalidateQueries({ queryKey: ['friends', 'battles'] })
+    },
   })
 }
 

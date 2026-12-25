@@ -6,6 +6,7 @@ import { Nav, type Tab } from './components/Nav'
 import { Skeleton } from './components/States'
 import { finishLogin, getToken } from './lib/api'
 import { type AlbumKey, OpenAlbum, albumInPath, albumPath } from './lib/album'
+import { type BattleRoute, OpenBattle, type OpenBattleOptions, battleInPath, battlePath } from './lib/battles'
 import { OpenArtist, artistInPath, artistPath } from './lib/artist'
 import { OpenFriend, dropOldInvite, friendInPath, friendPath } from './lib/friends'
 import { fadeTransition } from './lib/motion'
@@ -31,6 +32,8 @@ const Import = lazy(() => import('./screens/Import').then((m) => ({ default: m.I
 const Album = lazy(() => import('./screens/Album').then((m) => ({ default: m.Album })))
 const Track = lazy(() => import('./screens/Track').then((m) => ({ default: m.Track })))
 const Friends = lazy(() => import('./screens/Friends').then((m) => ({ default: m.Friends })))
+const Battles = lazy(() => import('./screens/Battles').then((m) => ({ default: m.Battles })))
+const Battle = lazy(() => import('./screens/Battle').then((m) => ({ default: m.Battle })))
 const Friend = lazy(() => import('./screens/Friend').then((m) => ({ default: m.Friend })))
 
 const TAB_KEY = 'spotify-stats.tab'
@@ -81,6 +84,8 @@ export function App() {
   const [track, setTrack] = useState<TrackKey | null>(() => trackInPath())
   // A friend's page works the same way at /friend/<id>; an artist page can open over it.
   const [friend, setFriend] = useState<string | null>(() => friendInPath())
+  // Battles sit at /battles, and can open over a friend's page.
+  const [battle, setBattle] = useState<BattleRoute | null>(() => battleInPath())
   // The history import page, at /import, opened from Settings.
   const [importing, setImporting] = useState(() => window.location.pathname === IMPORT_PATH)
   // Everything you played lately, at /recent, opened from Home.
@@ -96,6 +101,7 @@ export function App() {
       setAlbum(albumInPath())
       setTrack(trackInPath())
       setFriend(friendInPath())
+      setBattle(battleInPath())
       setImporting(window.location.pathname === IMPORT_PATH)
       setRecent(window.location.pathname === RECENT_PATH)
     }
@@ -131,6 +137,12 @@ export function App() {
   const openFriend = useCallback((userId: string) => {
     push({ friend: userId }, friendPath(userId))
     setFriend(userId)
+    scrollTo.current = 0
+  }, [])
+
+  const openBattle = useCallback((to: BattleRoute, options?: OpenBattleOptions) => {
+    push({ battle: true, play: options?.play }, battlePath(to))
+    setBattle(to)
     scrollTo.current = 0
   }, [])
 
@@ -209,12 +221,21 @@ export function App() {
     }
   }
 
+  const closeBattle = () => {
+    if (window.history.state?.battle) window.history.back()
+    else {
+      window.history.replaceState(null, '', '/')
+      setBattle(null)
+    }
+  }
+
   const go = (next: Tab) => {
-    if (artist || album || track || friend || importing || recent) {
+    if (artist || album || track || battle || friend || importing || recent) {
       push(null, '/')
       setArtist(null)
       setAlbum(null)
       setTrack(null)
+      setBattle(null)
       setFriend(null)
       setImporting(false)
       setRecent(false)
@@ -237,6 +258,8 @@ export function App() {
       ? `album:${album.artist}/${album.name}`
       : artist
         ? `artist:${artist}`
+        : battle
+          ? `battle:${battlePath(battle)}`
         : friend
           ? `friend:${friend}`
           : recent
@@ -250,6 +273,8 @@ export function App() {
     <Album album={album} />
   ) : artist ? (
     <Artist name={artist} />
+  ) : battle ? (
+    battle.id ? <Battle id={battle.id} /> : <Battles with={battle.with} />
   ) : friend ? (
     <Friend userId={friend} onBack={closeFriend} />
   ) : recent ? (
@@ -284,7 +309,7 @@ export function App() {
             tab={tab}
             onChange={go}
             onBack={
-              importing ? closeImport : track ? closeTrack : album ? closeAlbum : artist ? closeArtist : friend ? closeFriend : recent ? closeRecent : undefined
+              importing ? closeImport : track ? closeTrack : album ? closeAlbum : artist ? closeArtist : battle ? closeBattle : friend ? closeFriend : recent ? closeRecent : undefined
             }
           />
           <main
@@ -304,7 +329,9 @@ export function App() {
               >
                 <ErrorBoundary key={view}>
                   <Suspense fallback={<Loading />}>
-                    <OpenFriend.Provider value={openFriend}>{screen}</OpenFriend.Provider>
+                    <OpenFriend.Provider value={openFriend}>
+                      <OpenBattle.Provider value={openBattle}>{screen}</OpenBattle.Provider>
+                    </OpenFriend.Provider>
                   </Suspense>
                 </ErrorBoundary>
               </motion.div>

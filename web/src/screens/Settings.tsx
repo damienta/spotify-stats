@@ -97,11 +97,11 @@ function Friends() {
     <Section title="Friends">
       <SpotlightCard className="space-y-5 p-5">
         <Row
-          label="Share my summary with friends"
+          label="Share my listening with friends"
           hint={
             sharing.isError
               ? "That didn't save. Try again."
-              : 'Your top 10s, minutes this week and streak. Off hides you from friends and their leaderboards.'
+              : 'Your top 10s, minutes this week, streak and battles. Off hides all of it from friends, and you from their leaderboards.'
           }
         >
           <Segmented<'on' | 'off'>

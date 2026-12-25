@@ -1,0 +1,333 @@
+{
+ "from": "2024-10-04",
+ "to": "2025-04-21",
+ "rounds": [
+  {
+   "id": "dedicated_fan",
+   "title": "The Dedicated Fan",
+   "question": "Who kept up the other's favourite for longer?",
+   "a": {
+    "shown": "6 days in a row",
+    "detail": "of Juno Park, Average Joe's no. 10",
+    "kind": "artist",
+    "name": "Juno Park",
+    "track_id": null
+   },
+   "b": {
+    "shown": "0 days in a row",
+    "detail": "of Mira Vale, Demo listener's no. 10",
+    "kind": "artist",
+    "name": "Mira Vale",
+    "track_id": null
+   },
+   "winner": "a",
+   "roast": "Demo listener showed up every day for Juno Park. Average Joe managed 0 days in a row for Mira Vale."
+  },
+  {
+   "id": "opposites",
+   "title": "The Opposites",
+   "question": "Who has more artists the other has never played?",
+   "a": {
+    "shown": "27 artists",
+    "detail": "Average Joe has never played",
+    "kind": null,
+    "name": null,
+    "track_id": null
+   },
+   "b": {
+    "shown": "26 artists",
+    "detail": "Demo listener has never played",
+    "kind": null,
+    "name": null,
+    "track_id": null
+   },
+   "winner": "a",
+   "roast": "Never put Demo listener in charge of the music if Average Joe is in the car."
+  },
+  {
+   "id": "commitment_issues",
+   "title": "Musical Commitment Issues",
+   "question": "Who can't commit to an artist?",
+   "a": {
+    "shown": "10 artists",
+    "detail": "with only one or two plays",
+    "kind": null,
+    "name": null,
+    "track_id": null
+   },
+   "b": {
+    "shown": "4 artists",
+    "detail": "with only one or two plays",
+    "kind": null,
+    "name": null,
+    "track_id": null
+   },
+   "winner": "a",
+   "roast": "10 artists given one chance, maybe two. Demo listener is not looking for anything serious."
+  },
+  {
+   "id": "morning_person",
+   "title": "The Morning Person",
+   "question": "Who presses play first?",
+   "a": {
+    "shown": "09:50",
+    "detail": "usual first play of the day",
+    "kind": null,
+    "name": null,
+    "track_id": null
+   },
+   "b": {
+    "shown": "08:16",
+    "detail": "usual first play of the day",
+    "kind": null,
+    "name": null,
+    "track_id": null
+   },
+   "winner": "b",
+   "roast": "Average Joe is up and playing music by 08:16. Nobody asked for this."
+  },
+  {
+   "id": "biggest_devotee",
+   "title": "Biggest Devotee",
+   "question": "One artist you share. Who gives them more time?",
+   "a": {
+    "shown": "3.1h",
+    "detail": "of Quiet Birds",
+    "kind": "artist",
+    "name": "Quiet Birds",
+    "track_id": null
+   },
+   "b": {
+    "shown": "5.5h",
+    "detail": "of Quiet Birds",
+    "kind": "artist",
+    "name": "Quiet Birds",
+    "track_id": null
+   },
+   "winner": "b",
+   "roast": "Average Joe is the real Quiet Birds fan here. Demo listener has heard of them."
+  },
+  {
+   "id": "musical_betrayal",
+   "title": "The Musical Betrayal",
+   "question": "Whose favourite does the other ignore most?",
+   "a": {
+    "shown": "4.4h",
+    "detail": "of Velvet Hours. Average Joe: 0m",
+    "kind": "artist",
+    "name": "Velvet Hours",
+    "track_id": null
+   },
+   "b": {
+    "shown": "9.3h",
+    "detail": "of Arctic Monkeys. Demo listener: 0m",
+    "kind": "artist",
+    "name": "Arctic Monkeys",
+    "track_id": null
+   },
+   "winner": "b",
+   "roast": "Average Joe has clearly recommended Arctic Monkeys more than once. Demo listener has clearly said \"yeah, I'll check them out\"."
+  },
+  {
+   "id": "marathon",
+   "title": "The Marathon",
+   "question": "Who went longest without a break?",
+   "a": {
+    "shown": "1.6h",
+    "detail": "without a break, on 15 November 2024",
+    "kind": null,
+    "name": null,
+    "track_id": null
+   },
+   "b": {
+    "shown": "1.8h",
+    "detail": "without a break, on 13 February 2025",
+    "kind": null,
+    "name": null,
+    "track_id": null
+   },
+   "winner": "b",
+   "roast": "1.8h without a break. Average Joe, please drink some water."
+  },
+  {
+   "id": "shared_obsession",
+   "title": "The Shared Obsession",
+   "question": "You both love them. Who loves them more?",
+   "a": {
+    "shown": "6.9h",
+    "detail": "of The Static",
+    "kind": "artist",
+    "name": "The Static",
+    "track_id": null
+   },
+   "b": {
+    "shown": "5.3h",
+    "detail": "of The Static",
+    "kind": "artist",
+    "name": "The Static",
+    "track_id": null
+   },
+   "winner": "a",
+   "roast": "Average Joe likes The Static. Demo listener has 6.9h of evidence."
+  },
+  {
+   "id": "ultimate_fan",
+   "title": "The Ultimate Fan",
+   "question": "Whose listening leans hardest on one artist?",
+   "a": {
+    "shown": "7%",
+    "detail": "of all listening is Nova Lane",
+    "kind": "artist",
+    "name": "Nova Lane",
+    "track_id": null
+   },
+   "b": {
+    "shown": "5%",
+    "detail": "of all listening is Fleetwood Mac",
+    "kind": "artist",
+    "name": "Fleetwood Mac",
+    "track_id": null
+   },
+   "winner": "a",
+   "roast": "7% of everything Demo listener plays is Nova Lane. Shuffle is wasted on you."
+  },
+  {
+   "id": "music_addict",
+   "title": "The Music Addict",
+   "question": "Who simply never presses pause?",
+   "a": {
+    "shown": "108h",
+    "detail": "about 32m a day",
+    "kind": null,
+    "name": null,
+    "track_id": null
+   },
+   "b": {
+    "shown": "234h",
+    "detail": "about 1.2h a day",
+    "kind": null,
+    "name": null,
+    "track_id": null
+   },
+   "winner": "b",
+   "roast": "234h. Average Joe hasn't heard a silence in months."
+  },
+  {
+   "id": "stalker",
+   "title": "The Stalker",
+   "question": "Who spends more time on the other's taste?",
+   "a": {
+    "shown": "54h",
+    "detail": "of Average Joe's top 25 artists",
+    "kind": null,
+    "name": null,
+    "track_id": null
+   },
+   "b": {
+    "shown": "84h",
+    "detail": "of Demo listener's top 25 artists",
+    "kind": null,
+    "name": null,
+    "track_id": null
+   },
+   "winner": "b",
+   "roast": "Demo listener has a fan. Average Joe has a problem."
+  },
+  {
+   "id": "artist_rivalry",
+   "title": "The Artist Rivalry",
+   "question": "One artist you share. Who hits play more?",
+   "a": {
+    "shown": "106 plays",
+    "detail": "of Arlo Grey",
+    "kind": "artist",
+    "name": "Arlo Grey",
+    "track_id": null
+   },
+   "b": {
+    "shown": "86 plays",
+    "detail": "of Arlo Grey",
+    "kind": "artist",
+    "name": "Arlo Grey",
+    "track_id": null
+   },
+   "winner": "a",
+   "roast": "Arlo Grey knows which one of you is real."
+  },
+  {
+   "id": "musical_hoarder",
+   "title": "The Musical Hoarder",
+   "question": "Who has played the most different songs?",
+   "a": {
+    "shown": "285 songs",
+    "detail": "all different",
+    "kind": null,
+    "name": null,
+    "track_id": null
+   },
+   "b": {
+    "shown": "220 songs",
+    "detail": "all different",
+    "kind": null,
+    "name": null,
+    "track_id": null
+   },
+   "winner": "a",
+   "roast": "285 songs, and Demo listener couldn't name half of them."
+  },
+  {
+   "id": "repeat_offender",
+   "title": "The Repeat Offender",
+   "question": "Who has played one song the most?",
+   "a": {
+    "shown": "32 plays",
+    "detail": "of Long moon by Mellow Fox",
+    "kind": "track",
+    "name": "Long moon",
+    "track_id": null
+   },
+   "b": {
+    "shown": "95 plays",
+    "detail": "of God's Plan by Drake",
+    "kind": "track",
+    "name": "God's Plan",
+    "track_id": null
+   },
+   "winner": "b",
+   "roast": "95 plays of God's Plan. The song would like a day off."
+  },
+  {
+   "id": "music_twin",
+   "title": "The Music Twin",
+   "question": "Whose listening could pass for the other's?",
+   "a": {
+    "shown": "69%",
+    "detail": "of listening goes to artists Average Joe plays too",
+    "kind": null,
+    "name": null,
+    "track_id": null
+   },
+   "b": {
+    "shown": "63%",
+    "detail": "of listening goes to artists Demo listener plays too",
+    "kind": null,
+    "name": null,
+    "track_id": null
+   },
+   "winner": "a",
+   "roast": "Demo listener isn't Average Joe's friend. Demo listener is Average Joe's backup copy."
+  }
+ ],
+ "taste_match": 27,
+ "awards": {
+  "a": {
+   "title": "The Walking Spotify Playlist",
+   "because": "15 different songs in every 100 plays"
+  },
+  "b": {
+   "title": "The NPC",
+   "because": "plays each song 18.2 times on average"
+  }
+ },
+ "verdict": "Demo listener has played everything once and finished nothing. Average Joe walks the same loop, plays the same songs and says the same three things if you press A."
+}

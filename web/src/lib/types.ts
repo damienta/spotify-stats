@@ -280,3 +280,59 @@ export interface Compare {
   both_love: (PublicRow & { your_rank: number; their_rank: number })[]
   new_to_you: PublicRow[]
 }
+
+// Battles (api/src/stats_api/app.py, /battles routes).
+
+export type Side = 'a' | 'b'
+export type BattleLength = 5 | 10 | 15
+
+export interface Opponent {
+  /** null for the bot. */
+  user_id: string | null
+  display_name: string
+  is_bot: boolean
+}
+
+/** A battle's result, as listed. */
+export interface BattleResult {
+  id: string
+  opponent: Opponent
+  /** Which side you are. */
+  you: Side
+  /** null: a draw. */
+  winner: Side | null
+  score: Record<Side, number>
+}
+
+export interface BattleScore {
+  shown: string
+  detail: string
+  /** The artist, song or album it's about, if any. */
+  kind: 'artist' | 'track' | 'album' | null
+  name: string | null
+  track_id: string | null
+}
+
+export interface BattleRound {
+  id: string
+  title: string
+  question: string
+  a: BattleScore
+  b: BattleScore
+  winner: Side
+  roast: string
+}
+
+export interface Battle extends BattleResult {
+  from: string
+  to: string
+  rounds: BattleRound[]
+  taste_match: number | null
+  awards: Record<Side, { title: string; because: string }>
+  verdict: string
+}
+
+export interface Battles {
+  battles: BattleResult[]
+  records: (Opponent & { won: number; lost: number; drawn: number })[]
+}

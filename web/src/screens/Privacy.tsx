@@ -6,7 +6,7 @@ export function Privacy() {
     <LegalPage
       title="Privacy"
       intro="What Stats keeps about you, why, and how to remove it."
-      updated="2 November 2026"
+      updated="25 December 2026"
     >
       <Part title="What we read from Spotify">
         <p>
@@ -24,6 +24,7 @@ export function Privacy() {
             history keeps growing while you're away.
           </li>
           <li>Your plays (track, artist, album, when, for how long) and the stats made from them.</li>
+          <li>The results of your battles with friends, and with Average Joe.</li>
         </ul>
         <p>
           It's kept on Amazon Web Services in Stockholm, Sweden, encrypted at rest. Only you, and
@@ -48,9 +49,21 @@ export function Privacy() {
           </li>
         </ul>
         <p>
-          Friends never see your full history, recent plays, listening times or anything else.
-          Turn off <strong className="text-white">Share my summary with friends</strong> in Settings
-          to hide all of it, remove a friend at any time, and get a new friend code in Settings to
+          Friends can also start a <strong className="text-white">battle</strong> with you at any
+          time, without asking first. It compares your two listening histories in a few random
+          rounds. A round can show how many hours or plays you've given any artist, song or album,
+          when you listen (your usual first play of the day, say, or how much you play after
+          midnight) and your habits, such as your longest session and its date. You both keep the
+          result. If one of you removes the other, or deletes their account, it's deleted for both.
+        </p>
+        <p>
+          Friends can't browse your history or see your recent plays: outside a battle's rounds they
+          see only what's listed above. Average Joe, the bot you can battle, isn't a real person;
+          his listening is made up, partly from artists and songs you play, and nobody else sees it.
+        </p>
+        <p>
+          Turn off <strong className="text-white">Share my listening with friends</strong> in
+          Settings to hide all of it, battles included. You can remove a friend at any time, and get a new friend code in Settings to
           stop your old one working. Someone with your code sees only your display name until you
           accept them; nobody can search for you.
         </p>
@@ -72,7 +85,7 @@ export function Privacy() {
       <Part title="Deleting your data">
         <p>
           In Settings, <strong className="text-white">Delete my data</strong> removes your account,
-          every play, all your stats and your friendships straight away. To stop Stats reading your Spotify too,
+          every play, all your stats, your friendships and your battles straight away. To stop Stats reading your Spotify too,
           remove it at{' '}
           <ExternalLink href="https://www.spotify.com/account/apps/">spotify.com/account/apps</ExternalLink>
           .
