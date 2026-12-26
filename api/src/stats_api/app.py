@@ -33,7 +33,7 @@ GET /friends/leaderboard                 me and my friends by minutes this week
 POST /battles {friend_id, rounds}        battle a friend, or Average Joe without a friend_id
 GET /battles                             my past battles and my record against each opponent
 GET /battles/{id}                        one battle: its rounds, winner, awards and verdict
-POST /battles/{id}/guesses {guesses}     who I think won each round (once); most right wins
+POST /battles/{id}/guesses {guesses}     who I think won each round (once); most points wins
 """
 
 from __future__ import annotations
@@ -912,6 +912,7 @@ def new_battle(
     battles: BattlesDep,
     s3: S3Dep,
     bucket: BucketDep,
+    pictures: Annotated[Pictures, Depends(get_pictures)],
     body: NewBattle,
 ) -> dict[str, Any]:
     opponent = body.friend_id or BOT
@@ -938,6 +939,7 @@ def new_battle(
             body.rounds,
             random.Random(),
             battles.get(user_id, previous) if previous else None,
+            pictures.years(s3, bucket),
         )
     except NotEnough:
         raise HTTPException(409, "not enough listening over the same days yet") from None

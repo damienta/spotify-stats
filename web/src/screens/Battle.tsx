@@ -42,7 +42,7 @@ function headline(battle: BattleData, them: string): [string, string] {
     return [outcome === 'won' ? `You beat ${them}` : `${them} wins`, `You needed ${target}`]
   }
   if (outcome === 'waiting') return [`Waiting for ${them}`, "they haven't played yet"]
-  const small = `${them} guessed ${theirs}`
+  const small = `${them} got ${theirs}`
   if (outcome === 'drawn') return ['A draw', `${small} too`]
   return [(mine ?? 0) > (theirs ?? 0) ? 'You win' : `${them} wins`, small]
 }
@@ -77,9 +77,9 @@ function Ending({ battle, players }: { battle: BattleData; players: Players }) {
           className="text-6xl font-extrabold tabular"
         >
           {battle.you_guessed}
-          <span className="text-2xl text-muted"> of {battle.length}</span>
+          <span className="text-2xl text-muted"> of {battle.points}</span>
         </motion.p>
-        <p className="text-sm text-muted">guessed right · {small}</p>
+        <p className="text-sm text-muted">points for guessing right · {small}</p>
       </div>
       <div className="glass rounded-2xl p-4 text-center">
         <p className="text-sm text-muted">Whose listening won?</p>

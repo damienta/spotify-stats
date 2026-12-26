@@ -13,7 +13,7 @@ does say to back off, the file remembers until when, and no run asks again befor
 Pictures are Spotify's own image URLs (i.scdn.co), not copies: Spotify wants apps to show its
 artwork from its servers.
 
-    track id  → album cover, track and album links, the artists' ids
+    track id  → album cover, track and album links, the artists' ids, the year it came out
     artist id → artist photo and link (found through the artist's most-played track)
     album id  → the album's tracklist in order (for album pages; the id comes from a track's
                 album link)
@@ -111,6 +111,14 @@ def pick_image(images: list[dict[str, Any]] | None) -> str | None:
     return (big_enough[0] if big_enough else by_width[-1])["url"]
 
 
+def _year(album: dict[str, Any]) -> int | None:
+    """The year an album came out ("1981-12"). A compilation's says nothing about its songs."""
+    released = str(album.get("release_date") or "")[:4]
+    if album.get("album_type") == "compilation" or not released.isdigit():
+        return None
+    return int(released) or None  # Spotify says "0000" when it doesn't know.
+
+
 def _track_entry(track: dict[str, Any]) -> dict[str, Any]:
     album = track.get("album") or {}
     return {
@@ -118,6 +126,7 @@ def _track_entry(track: dict[str, Any]) -> dict[str, Any]:
         "album_url": (album.get("external_urls") or {}).get("spotify"),
         "image": pick_image(album.get("images")),
         "artists": [{"id": a["id"], "name": a["name"]} for a in track.get("artists", [])],
+        "year": _year(album),
     }
 
 
@@ -295,6 +304,17 @@ class Catalog:
 
     def track(self, track_id: str) -> dict[str, Any] | None:
         return self._lookup("tracks", "/tracks", track_id, _track_entry)
+
+    def add_year(self, track_id: str) -> None:
+        """Make sure the track's year is known, asking again about tracks from before years were
+        kept. If it can't be asked now, what's already known about the track stays."""
+        known = self.tracks.get(track_id)
+        if known and "year" not in known:
+            del self.tracks[track_id]
+            self.track(track_id)
+            self.tracks.setdefault(track_id, known)
+        else:
+            self.track(track_id)
 
     def artist(self, artist_id: str) -> dict[str, Any] | None:
         return self._lookup("artists", "/artists", artist_id, _artist_entry)

@@ -102,6 +102,11 @@ class Pictures:
         self.paused_until = float(body.get("paused_until", 0))
         self.loaded_at = self.clock()
 
+    def years(self, s3: Any, bucket: str) -> dict[str, int]:
+        """When each track came out, for those the job has looked up."""
+        self._refresh(s3, bucket)
+        return {i: t["year"] for i, t in self.tracks.items() if t and t.get("year")}
+
     def _api_pause(self, s3: Any, bucket: str) -> float:
         try:
             return float(

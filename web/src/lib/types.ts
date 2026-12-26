@@ -293,7 +293,7 @@ export interface Opponent {
   is_bot: boolean
 }
 
-/** Most right guesses wins; against the bot, reaching `target` does. */
+/** Most points wins; against the bot, reaching `target` does. */
 export type Outcome = 'your_turn' | 'waiting' | 'won' | 'lost' | 'drawn'
 
 /** A battle, as listed. `winner` and `score` are whose listening won, not who guessed best. */
@@ -307,10 +307,12 @@ export interface BattleResult {
   score: Record<Side, number>
   /** How many rounds. */
   length: number
-  /** Rounds guessed right; null until played. */
+  /** All the points there are: one a round, and two for the double. */
+  points: number
+  /** Points won by guessing right; null until played. */
   you_guessed: number | null
   they_guessed: number | null
-  /** Against the bot: how many right guesses win. */
+  /** Against the bot: how many points win. */
   target: number | null
   outcome: Outcome
 }
@@ -338,6 +340,12 @@ export interface BattleRound {
   b: BattleScore
   winner: Side
   roast: string
+  /** Battles from before twists have none of these. */
+  points?: number
+  /** 'mystery' hides the artist; 'blind' shows both numbers and asks which is yours. */
+  special?: 'mystery' | 'blind' | null
+  /** Blind: side b's number comes first. */
+  flip?: boolean
 }
 
 export interface Battle extends BattleResult {

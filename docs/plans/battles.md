@@ -1,8 +1,9 @@
 # Plan: Spotify Battles
 
-**Status, 25 December 2026: Damien said go, with screens R1 and E1. Step 1 (data, game, Average
-Joe, API) and step 2 (the website) are built and in PRs, not applied. Next: play it, then the phone.** This replaces
-the earlier "most minutes in 7 days" idea.
+**Status, 26 December 2026: steps 1 and 2 (the website) are live. Steps 3 (phone) and 4 (History
+and special rounds) and the release-date half of step 5 are built, waiting on an apply and a merge.
+The Last.fm half of step 5 is not built: see [What's left](#whats-left-26-december).** This
+replaces the earlier "most minutes in 7 days" idea.
 
 **How to edit this:** write in the "Your change" column in [Your decisions](#1-your-decisions),
 and cross out or rename any round you don't like. Then tell Claude "go".
@@ -199,6 +200,40 @@ Your guesses get their own score ("You guessed 3 of 4"). They don't change who w
 - Neither person wins more than 70% of the rounds where possible, so always tapping one name
   doesn't work. When one person leads nearly everything, some battles are still 8-2.
 
+## What was built for steps 3 to 5 (26 December)
+
+- **The phone app** has the same battles as the website.
+- **History rounds** (10): The Day One, Loyalist, Latecomer, Copycat, Influencer, Trendsetter,
+  Short Attention Span, First Blood, Forgotten Favourite and Comeback. They only come up when
+  **both** people have uploaded their Spotify history, so never against Average Joe.
+- **The Roast** is a normal round: a line about one of you, and you guess who. It's skipped when
+  you're too alike for a fair guess.
+- **Points.** A right guess is a point and one round is worth two (**Double Points**), so 10 rounds
+  have 11 points. Most points wins; beating Average Joe takes 7 of 11.
+- **Mystery Artist** blurs the picture. **Blind Battle** shows both numbers and asks which is yours.
+  Battles of 10 and 15 have both, battles of 5 have one.
+- **Not built as specials:** Higher or Lower and Who Came First are what the game already is.
+  The Upset is left out, because picking a round so someone wins it would make guessing unfair.
+  Closest Guess is still for later.
+- **How old your music is:** The Nostalgia Merchant (average release year) and The Time Traveller
+  (share from before 2000, so nobody is asked their birth year). Spotify gives the release dates.
+  They cover each person's 300 most-played songs, filled in by the hourly job over a few hours or
+  days, and leave out remasters, live and best-of albums, whose dates are wrong for this.
+
+### What's left (26 December)
+
+| Round or award | Needs |
+|---|---|
+| The Rabbit Hole | Genres |
+| The NPC (as a round), The Underground Expert, The Gatekeeper | How popular each artist is |
+| The Deep Cut | An artist's most popular songs |
+
+Last.fm has all three. It needs a free API key that only Damien can create, stored like the
+Ticketmaster one. Its documentation refuses automated reading, so its terms (storing answers,
+crediting it) have to be checked by a person first. MusicBrainz is open and needs no key, but has
+genres only as far as Claude knows. The Music Tourist and the mood awards (Heartbreak Specialist
+and the others) are dropped: the data for them would be guesswork.
+
 ## 1. Your decisions
 
 | # | Question | Default | Your change |
@@ -303,10 +338,11 @@ battle's rounds show.
 
 **After that, in this order**
 
-- [ ] **Step 3, the phone app.** The same battles. The phone's add-friend and Settings wording
+- [x] **Step 3, the phone app.** The same battles. The phone's add-friend and Settings wording
       changes with step 2, not here.
-- [ ] **Step 4, History rounds and special rounds** (Double Points, Blind Battle and the others).
-- [ ] **Step 5, Lookup rounds.** Genres and popularity from Last.fm, and release dates.
+- [x] **Step 4, History rounds and special rounds** (Double Points, Blind Battle and the others).
+- [x] **Step 5a, how old your music is.** Release dates, from Spotify.
+- [ ] **Step 5b, genres and popularity.** From Last.fm, once there's a key.
 
 ## 4. How it works underneath
 

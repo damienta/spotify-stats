@@ -23,10 +23,12 @@ export interface Settings {
   time: TimeUnit
   city: string
   contrast: Contrast
+  /** Battles: 8 seconds to guess each round, or as long as you like. */
+  battleTimer: boolean
 }
 
 const KEY = 'spotify-stats.settings'
-const DEFAULTS: Settings = { time: 'minutes', city: 'London', contrast: 'normal' }
+const DEFAULTS: Settings = { time: 'minutes', city: 'London', contrast: 'normal', battleTimer: true }
 
 let current: Settings = DEFAULTS
 const listeners = new Set<() => void>()

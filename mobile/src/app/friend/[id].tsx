@@ -6,9 +6,11 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import Svg, { Circle } from 'react-native-svg'
 
 import { Artwork } from '@/components/artwork'
+import { Button } from '@/components/button'
 import { Card, Section } from '@/components/card'
 import { Problem, Skeleton } from '@/components/states'
 import { ApiError } from '@/lib/api'
+import { openBattles } from '@/lib/battles'
 import { count, minutes } from '@/lib/format'
 import { openArtist } from '@/lib/open'
 import { useCompare, useFriendSummary, useRemoveFriend } from '@/lib/queries'
@@ -209,6 +211,7 @@ export default function FriendPage() {
             <Text style={styles.name} numberOfLines={2}>
               {s.display_name}
             </Text>
+            <Button label="Battle" icon="flash" onPress={() => openBattles(id)} />
             <View style={styles.match}>
               {compare.data ? (
                 <TasteRing value={compare.data.taste_match} />

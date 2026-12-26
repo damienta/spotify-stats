@@ -33,8 +33,17 @@ export function Skeleton({
 }
 
 /** Something went wrong: say what, and offer to try again. */
-export function Problem({ error, onRetry }: { error: unknown; onRetry: () => void }) {
-  const message =
+export function Problem({
+  error,
+  message,
+  onRetry,
+}: {
+  error: unknown
+  /** Instead of the usual wording. */
+  message?: string
+  onRetry: () => void
+}) {
+  message ??=
     error instanceof ApiError && error.status === 404
       ? "This isn't ready yet. Your stats are rebuilt every hour."
       : "That didn't load."

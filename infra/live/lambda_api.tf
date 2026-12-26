@@ -157,8 +157,9 @@ resource "aws_lambda_function" "api" {
   handler          = "stats_api.app.handler"
   filename         = data.archive_file.api.output_path
   source_code_hash = data.archive_file.api.output_base64sha256
-  memory_size      = 512
-  timeout          = 15
+  # A whole processor (they come with memory): a battle reads both people's whole histories.
+  memory_size = 1769
+  timeout     = 15
 
   environment {
     variables = {

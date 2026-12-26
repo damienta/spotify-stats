@@ -250,3 +250,22 @@ def test_no_lookups_after_the_time_limit():
     now[0] = 61
     assert catalog.track("t2") is None
     assert catalog.deferred == 1
+
+
+def test_years_are_added_to_tracks_known_from_before():
+    released = {"t1": "1997-05", "t2": "0000", "t3": "2011"}
+
+    def fetch(path):
+        track_id = path.rsplit("/", 1)[-1]
+        kind = "compilation" if track_id == "t3" else "album"
+        return {"album": {"release_date": released[track_id], "album_type": kind}}
+
+    catalog = Catalog(fetch, tracks={"t1": {"image": "old"}, "t4": {"image": "kept"}, "t5": None})
+    for track_id in ("t1", "t1", "t2", "t3", "t5"):
+        catalog.add_year(track_id)
+    assert [catalog.tracks[t]["year"] for t in ("t1", "t2", "t3")] == [1997, None, None]
+    assert catalog.lookups == 3
+
+    catalog.limit = catalog.lookups  # Out of lookups: what's known about it stays.
+    catalog.add_year("t4")
+    assert catalog.tracks["t4"] == {"image": "kept"}

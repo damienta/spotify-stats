@@ -16,6 +16,7 @@ export const colors = {
   text: '#ffffff',
   muted: high ? '#e6e6e6' : '#b3b3b3',
   faint: high ? '#bdbdbd' : '#6a6a6a',
+  orange: '#fdba74',
   danger: high ? '#fca5a5' : '#f87171',
 } as const
 
