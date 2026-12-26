@@ -119,6 +119,14 @@ ROASTS: dict[str, list[str]] = {
         "It was {w}. The numbers don't lie, and they don't apologise either.",
         "That was about {w}. {l} is safe, for now.",
     ],
+    "nostalgia_merchant": [
+        "{w}'s average song is from {ws}. It has a mortgage.",
+        "{l} lives in {ls}. {w} never left {ws}.",
+    ],
+    "time_traveller": [
+        "{ws} from before 2000. {w} would like everyone to know music was better then.",
+        "{w} listens like the internet hasn't been invented.",
+    ],
     "day_one": [
         "{w} was there in {ws}. {l} turned up in {ls} and called it a discovery.",
         "{w} found {wa} first and will bring it up at every party.",

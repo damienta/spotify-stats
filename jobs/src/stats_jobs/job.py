@@ -27,6 +27,7 @@ from boto3.dynamodb.conditions import Key
 from botocore.config import Config
 
 from stats_ingest.export import parse_records
+from stats_ingest.famous import FAMOUS_IDS
 from stats_ingest.storage import (
     SSM_PREFIX,
     UsersTable,
@@ -35,7 +36,7 @@ from stats_ingest.storage import (
     listens_prefix,
     spotify_config_from_ssm,
 )
-from stats_jobs.battle_profile import battle_profile, pack
+from stats_jobs.battle_profile import battle_profile, most_played, pack
 from stats_jobs.catalog import Catalog, enrich, spotify_fetch
 from stats_jobs.concerts import (
     SSM_KEY_NAME,
@@ -51,6 +52,8 @@ from stats_jobs.windows import LOCAL_TZ
 log = logging.getLogger()
 log.setLevel(logging.INFO)
 
+# How many of someone's most-played songs battles know the release year of. The rest are left out.
+YEARS_PER_USER = 300
 # The stats item recording what the last build was made from.
 BUILD_MARKER = "_build"
 
@@ -209,7 +212,12 @@ def run_user(
                 }
             )
     removed = remove_old_pages(stats_table, user_id, set(documents))
-    s3.put_object(Bucket=bucket, Key=battle_profile_key(user_id), Body=pack(battle_profile(con)))
+    profile = battle_profile(con)
+    s3.put_object(Bucket=bucket, Key=battle_profile_key(user_id), Body=pack(profile))
+    if catalog:
+        # When their songs came out, for battles, with whatever lookups the pictures left over.
+        for track_id in [*most_played(profile, YEARS_PER_USER), *FAMOUS_IDS]:
+            catalog.add_year(track_id)
 
     # Merge every poll file into one Parquet, then delete only the files that were merged:
     # a poll that lands meanwhile is picked up next run.

@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import gzip
 import json
+from collections import Counter
 from typing import Any
 
 import duckdb
@@ -65,6 +66,12 @@ def battle_profile(con: duckdb.DuckDBPyConnection) -> dict[str, Any]:
         "song": song,
         "sec": sec,
     }
+
+
+def most_played(profile: dict[str, Any], count: int) -> list[str]:
+    """The track ids of someone's most-played songs."""
+    ids = (profile["songs"][s][3] for s, _ in Counter(profile["song"]).most_common(count))
+    return [i for i in ids if i]
 
 
 def pack(profile: dict[str, Any]) -> bytes:

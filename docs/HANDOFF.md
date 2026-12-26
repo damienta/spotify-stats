@@ -1,12 +1,12 @@
 # Handoff
 
-Where the project stands on 25 December 2026, how to run it, and what's next. For how it works,
+Where the project stands on 26 December 2026, how to run it, and what's next. For how it works,
 read [architecture/README.md](architecture/README.md); for why, read
 [architecture/decisions.md](architecture/decisions.md); for pictures and caching, read
 [architecture/caching.md](architecture/caching.md). Plans for bigger pieces are in
 [plans/](plans/): [plans/friends.md](plans/friends.md) (built) and
-[plans/mobile.md](plans/mobile.md) (built) and [plans/battles.md](plans/battles.md) (API
-and website built, phone app not).
+[plans/mobile.md](plans/mobile.md) (built) and [plans/battles.md](plans/battles.md)
+(website live; phone app and more rounds built, waiting to go live).
 
 ## What it is
 
@@ -92,6 +92,7 @@ Stage 1, the working app, is live for one user (you, Spotify display name "neima
 | #83 | Steady artwork lookups: 1 s apart, 150 a run, a fair share per user, rebuild while pictures are waiting |
 | #84 | Phone: import your history in the app, high contrast, pull to refresh on every tab |
 | #85 | Pictures looked up when a row is shown (`POST /me/pictures`, `catalog/found/` merged by the job) |
+| #86, #87 | Battles with friends: the profile file, the game, Average Joe, the API; the website's guessing game; new Privacy and Terms wording |
 | #4, #15, #55–#60, #69, #70 | Empty test PRs (#69 left open on purpose) |
 
 ## How to run things
@@ -156,10 +157,9 @@ the app sees them. The web app is different: merging to `main` puts it on the si
 ## Next steps
 
 ### Waiting on a go-ahead
-- **Battles (#86 the API and data, then the website on `feat/battles-web`)**: apply
-  `infra/live/battles.tfplan`, merge #86, merge the website, then rebuild everyone's stats with
-  `{"force": true}` so the battle files exist. Do them together: the new Privacy wording has to
-  go live with battles.
+- **More battles (branch `feat/battles-years`)**: the phone app, History rounds, special rounds and
+  the release-date rounds. Apply `infra/live/battles.tfplan`, merge, then rebuild everyone's stats
+  with `{"force": true}`, or History rounds won't come up until someone's next play.
 
 ### Damien's to-do list
 1. **Try the phone app on your phone**: reload Expo Go, go through all six tabs, the artist,
@@ -176,8 +176,10 @@ the app sees them. The web app is different: merging to `main` puts it on the si
 5. **Check pictures fill in** (#83 and #85 are live): open Top → Show top 100 or an artist
    page with initials; pictures should appear within a few seconds.
 6. **On the phone**: try Settings → Import (pick the zip), High contrast, and pull to refresh.
-7. **Battles**: read the roasts in `api/src/stats_api/roasts.py`, tell existing friends what
-   battles will show them, then play a few and note any round that's boring, wrong or unfair.
+7. **Battles** (live): tell existing friends what battles show them, read the roasts in
+   `api/src/stats_api/roasts.py`, play a few and note any round that's boring, wrong or unfair.
+   History rounds need the friend to upload their Spotify history too. For the genre and
+   popularity rounds, create a Last.fm API key ([what's left](plans/battles.md#whats-left-26-december)).
 8. **Turn off GitHub emails** if you want none: GitHub → Settings → Notifications → Actions,
    untick Email.
 9. **Pick a name** for the app ("Stats" for now; "Rewind" and "Encore" suggested; no "Spotify").
@@ -190,18 +192,18 @@ the app sees them. The web app is different: merging to `main` puts it on the si
     others), and close #69 when you no longer want it.
 
 ### Claude's build list, in order
-1. **Battles**, the rest of [plans/battles.md](plans/battles.md): fix what playing them shows,
-   then the phone app, History and special rounds, and Lookup rounds.
-2. **QR code as a pop-up** (optional): bigger and easier to scan in person, on web and phone.
-3. **Full history on Recently played** (R3): "Load more" from stored plays, and search.
-4. **Ticketmaster affiliate links** on Gigs, once the Impact account exists.
-5. **Quota extension paperwork**: screenshots, the app description and a demo video.
+1. **Battles**: Damien's edits after playing, then the genre and popularity rounds once there's a
+   Last.fm key.
+2. **The phone app in a browser is blank at `/` when logged out** (it stops at `/auth`; `/login`
+   works). Check whether a real phone does it too.
+3. **QR code as a pop-up** (optional): bigger and easier to scan in person, on web and phone.
+4. **Full history on Recently played** (R3): "Load more" from stored plays, and search.
+5. **Ticketmaster affiliate links** on Gigs, once the Impact account exists.
+6. **Quota extension paperwork**: screenshots, the app description and a demo video.
 
 Done in December: phone polish (#84), pictures when shown (#85). The Top tab keeps its name.
 
 ### Ideas, not yet planned
-- Faster battles between two people who both have hundreds of thousands of plays: two 430,000-play
-  histories over 15 rounds take 5 s on the PC, and the API Lambda is slower with a 15 s limit.
 - Live (real-time) battles over WebSockets, after the plan in plans/battles.md.
 - Apple Music support.
 - Genres from Last.fm or MusicBrainz (Spotify no longer returns them), then a Genres tab.

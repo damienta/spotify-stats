@@ -11,6 +11,7 @@ from __future__ import annotations
 import gzip
 import json
 import random
+import re
 from collections import Counter, defaultdict
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
@@ -37,6 +38,13 @@ REAL_PLAYS = 10
 CLOSE = 0.05
 # How much music each side shows while people guess.
 EXAMPLES = 3
+# Fewer plays than this with a known release year isn't enough to judge someone's era by.
+MIN_DATED = 100
+# These carry the date they were put out again, not when the music was made.
+REISSUE = re.compile(
+    r"remaster|anniversary|deluxe|re-?issue|greatest hits|best of|essential|collection|\blive\b",
+    re.IGNORECASE,
+)
 
 
 class NotEnough(Exception):
@@ -50,7 +58,14 @@ def unpack(body: bytes) -> dict[str, Any]:
 class Side:
     """One player's plays between two days, counted the ways the rounds need."""
 
-    def __init__(self, name: str, profile: dict[str, Any], first: int, last: int) -> None:
+    def __init__(
+        self,
+        name: str,
+        profile: dict[str, Any],
+        first: int,
+        last: int,
+        years: dict[str, int] | None = None,
+    ) -> None:
         self.name = name
         self.first, self.last = first, last
         names = profile["artists"]
@@ -58,6 +73,8 @@ class Side:
         self.names = dict(zip(self.keys, names, strict=True))
         self.albums, self.songs = profile["albums"], profile["songs"]
         self.profile = profile
+        # Track id -> the year it came out, where that's been looked up.
+        self.years = years or {}
         # Whether they've uploaded their Spotify history, so "first" really means first.
         self.history = bool(profile.get("history"))
         self.plays = [
@@ -110,8 +127,62 @@ class Side:
         return first
 
     @cached_property
+    def song_year(self) -> dict[int, int]:
+        """The year each song came out, for those known and not on a reissue."""
+        found = {}
+        for s in self.song_plays:
+            title, _, album, track_id = self.songs[s]
+            year = self.years.get(track_id)
+            if year and not REISSUE.search(f"{title} {self.albums[album][0]}"):
+                found[s] = year
+        return found
+
+    @cached_property
     def last_played(self) -> dict[str, int]:
         return {self.artist_of(s): at // DAY for at, s, _ in self.plays}
+
+    # The next few read every play, and a battle can try the same round several times.
+
+    @cached_property
+    def album_runs(self) -> float:
+        """How often the next play is another song from the same album."""
+        same = 0
+        previous = previous_album = None
+        for _, s, _ in self.plays:
+            album = self.songs[s][2]
+            if album == previous_album and s != previous and self.albums[album][0]:
+                same += 1
+            previous, previous_album = s, album
+        return same / max(len(self.plays) - 1, 1)
+
+    @cached_property
+    def busiest_day(self) -> tuple[tuple[int, int], int]:
+        """The day and song with the most plays of one song in a day, and how many."""
+        return Counter((at // DAY, s) for at, s, _ in self.plays).most_common(1)[0]
+
+    @cached_property
+    def biggest_month(self) -> tuple[float, tuple[int, int], str] | None:
+        """The largest share one artist took of a month: the share, the month and the artist."""
+        month_of: dict[int, tuple[int, int]] = {}
+        months: dict[tuple[int, int], Counter[str]] = defaultdict(Counter)
+        plays: Counter[tuple[int, int]] = Counter()
+        for at, s, sec in self.plays:
+            day = at // DAY
+            month = month_of.get(day)
+            if month is None:
+                on = EPOCH + timedelta(days=day)
+                month = month_of[day] = (on.year, on.month)
+            months[month][self.artist_of(s)] += sec
+            plays[month] += 1
+        return max(
+            (
+                (artists[key] / sum(artists.values()), month, key)
+                for month, artists in months.items()
+                if plays[month] >= 60  # A quiet month is easily taken over.
+                for key in [artists.most_common(1)[0][0]]
+            ),
+            default=None,
+        )
 
 
 @dataclass
@@ -446,7 +517,7 @@ def morning_person(d: Draw) -> Scores:
 
 def repeat_button(d: Draw) -> Scores:
     def score(me: Side, _: Side) -> Score:
-        (day, song), plays = Counter((at // DAY, s) for at, s, _ in me.plays).most_common(1)[0]
+        (day, song), plays = me.busiest_day
         detail = f"of {me.song_name(song)} on {day_shown(day)}"
         name = me.song_name(song)
         return Score(plays, f"{plays} plays", detail, hint=name, **about_song(me, song))
@@ -476,28 +547,9 @@ def commitment_issues(d: Draw) -> Scores:
 
 def main_character(d: Draw) -> Scores:
     def score(me: Side, _: Side) -> Score | None:
-        by_day: dict[int, Counter[str]] = defaultdict(Counter)
-        for at, s, sec in me.plays:
-            by_day[at // DAY][me.artist_of(s)] += sec
-        day_plays = Counter(at // DAY for at, *_ in me.plays)
-        months: dict[tuple[int, int], Counter[str]] = defaultdict(Counter)
-        plays: Counter[tuple[int, int]] = Counter()
-        for n, artists in by_day.items():
-            day = EPOCH + timedelta(days=n)
-            months[(day.year, day.month)].update(artists)
-            plays[(day.year, day.month)] += day_plays[n]
-        best = max(
-            (
-                (artists[key] / sum(artists.values()), month, key)
-                for month, artists in months.items()
-                if plays[month] >= 60  # A quiet month is easily taken over.
-                for key in [artists.most_common(1)[0][0]]
-            ),
-            default=None,
-        )
-        if not best:
+        if not me.biggest_month:
             return None
-        share, (year, month), key = best
+        share, (year, month), key = me.biggest_month
         detail = f"of {date(year, month, 1):%B %Y} was {me.names[key]}"
         return Score(share, percent(share), detail, **about_artist(me, key))
 
@@ -735,6 +787,40 @@ def comeback(d: Draw) -> Scores:
     return d.both(score)
 
 
+# How old someone's music is, from the songs whose release year is known (their most played).
+
+
+def _dated(me: Side) -> int:
+    return sum(me.song_plays[s] for s in me.song_year)
+
+
+def nostalgia_merchant(d: Draw) -> Scores:
+    def score(me: Side, _: Side) -> Score | None:
+        plays = _dated(me)
+        if plays < MIN_DATED:
+            return None
+        average = sum(year * me.song_plays[s] for s, year in me.song_year.items()) / plays
+        regulars = [s for s in me.song_year if me.song_plays[s] >= 3]
+        oldest = sorted(regulars, key=lambda s: (me.song_year[s], -me.song_plays[s]))
+        clue = d.songs(me, oldest[:9], "Oldest songs on repeat")
+        return Score(average, f"{average:.0f}", "average year their music came out", **clue)
+
+    return d.both(score)
+
+
+def time_traveller(d: Draw) -> Scores:
+    def score(me: Side, _: Side) -> Score | None:
+        plays = _dated(me)
+        if plays < MIN_DATED:
+            return None
+        old = [s for s, _ in me.song_plays.most_common() if me.song_year.get(s, 2000) < 2000]
+        share = sum(me.song_plays[s] for s in old) / plays
+        clue = d.songs(me, old[:9], "Their pick of the last century")
+        return Score(share, percent(share), "of plays are from before 2000", **clue)
+
+    return d.both(score)
+
+
 def the_roast(d: Draw) -> Scores:
     """A line about one of them, to guess who. Never the ones their awards will use."""
     values = award_values(d.a), award_values(d.b)
@@ -843,6 +929,10 @@ ROUNDS = [
           "D", "one artist", ultimate_fan, 0.03),
     Round("the_roast", "The Roast", "Who is this about? “{quote}”",
           "C", "roast", the_roast, 0),
+    Round("nostalgia_merchant", "The Nostalgia Merchant", "Whose music is older?",
+          "C", "age", nostalgia_merchant, 0, lowest_wins=True),
+    Round("time_traveller", "The Time Traveller", "Who plays more music from before 2000?",
+          "C", "age", time_traveller, 0.03),
     Round("day_one", "The Day One", "Who found {artist} first?",
           "A", "who was first", day_one, 0, lowest_wins=True, history=True),
     Round("loyalist", "The Loyalist", "Who has stuck with one artist for more months in a row?",
@@ -999,22 +1089,12 @@ def add_twists(rounds: list[dict[str, Any]], rng: random.Random) -> None:
 # The ending.
 
 
-def _album_runs(side: Side) -> float:
-    """How often the next play is another song from the same album."""
-    pairs = list(zip(side.plays, side.plays[1:], strict=False))
-    same = sum(
-        s != t and side.songs[s][2] == side.songs[t][2] and side.albums[side.songs[s][2]][0] != ""
-        for (_, s, _), (_, t, _) in pairs
-    )
-    return same / max(len(pairs), 1)
-
-
 def award_values(side: Side) -> dict[str, tuple[float, str, str]]:
     """Each award's number for this player, how it's shown, and what it is."""
     plays, songs = len(side.plays), len(side.song_plays)
     top5 = sum(n for _, n in side.song_plays.most_common(5)) / plays
     daily = side.total / (side.last - side.first + 1)
-    runs = _album_runs(side)
+    runs = side.album_runs
     return {
         "The NPC": (plays / songs, f"{plays / songs:.1f} plays", "of each song, on average"),
         "The One Song Merchant": (top5, percent(top5), "of plays are the same 5 songs"),
@@ -1064,6 +1144,7 @@ def battle(
     length: int,
     rng: random.Random,
     last: dict[str, Any] | None = None,
+    years: dict[str, int] | None = None,
 ) -> dict[str, Any]:
     """The whole battle between two (name, profile) pairs. Only days inside both people's
     history count, so ten uploaded years don't beat two months by default."""
@@ -1071,7 +1152,7 @@ def battle(
     if not spans[0] or not spans[1]:
         raise NotEnough
     first, last_day = max(s[0] for s in spans), min(s[1] for s in spans)
-    left, right = Side(*a, first, last_day), Side(*b, first, last_day)
+    left, right = Side(*a, first, last_day, years), Side(*b, first, last_day, years)
     if min(len(left.plays), len(right.plays)) < 20:
         raise NotEnough
     rounds = draw_rounds(left, right, length, rng, last)

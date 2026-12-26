@@ -53,9 +53,10 @@ export function Privacy() {
           time, without asking first. It compares your two listening histories in a few random
           rounds, which you each guess the answers to. A round can show how many hours or plays you've given any artist, song or album,
           when you listen (your usual first play of the day, say, or how much you play after
-          midnight) and your habits, such as your longest session and its date, with a few of the
-          artists, songs or albums behind it. You both keep the result, and see how many the other
-          guessed right. If one of you removes the other, or deletes their account, it's deleted for both.
+          midnight), how old your music is, and your habits, such as your longest session and its date, with a few of the
+          artists, songs or albums behind it. If you've both uploaded your Spotify history, it can
+          also show when you first played an artist, how long you left them, and how often you skip. You both keep the result, and see how many points the other
+          got. If one of you removes the other, or deletes their account, it's deleted for both.
         </p>
         <p>
           Friends can't browse your history or see your recent plays: outside a battle's rounds they

@@ -912,6 +912,7 @@ def new_battle(
     battles: BattlesDep,
     s3: S3Dep,
     bucket: BucketDep,
+    pictures: Annotated[Pictures, Depends(get_pictures)],
     body: NewBattle,
 ) -> dict[str, Any]:
     opponent = body.friend_id or BOT
@@ -938,6 +939,7 @@ def new_battle(
             body.rounds,
             random.Random(),
             battles.get(user_id, previous) if previous else None,
+            pictures.years(s3, bucket),
         )
     except NotEnough:
         raise HTTPException(409, "not enough listening over the same days yet") from None

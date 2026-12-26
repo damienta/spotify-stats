@@ -179,7 +179,9 @@ def check_rules(rounds, length):
 def test_a_thousand_random_battles_follow_the_rules():
     def sides(n):
         a, b = listener(n, days=130), listener(n + 100, days=130, offset=n * 12)
-        return Side("Ann", a, START, START + 129), Side("Bob", b, START, START + 129)
+        ids = sorted({s[3] for p in (a, b) for s in p["songs"]})
+        years = {i: 1970 + random.Random(i).randrange(55) for i in ids}
+        return Side("Ann", a, START, START + 129, years), Side("Bob", b, START, START + 129, years)
 
     pairs = [sides(n) for n in range(5)]
     seen, lengths, obvious, clueless, lopsided = Counter(), Counter(), 0, 0, 0
@@ -271,6 +273,27 @@ def test_history_rounds_need_both_histories():
     history = {r.id for r in ROUNDS if r.history}
     assert not history & set(ids({**a, **old}, b))
     assert len(history & set(ids({**a, **old}, {**b, **old}))) >= 5
+
+
+def test_how_old_the_music_is_leaves_out_reissues_and_unknown_songs():
+    old = (
+        many(60, "X", "Old")
+        + many(60, "X", "Hits", album="Greatest Hits")
+        + many(9, "X", "Unknown")
+    )
+    a = old + many(40, "X", "New")
+    b = many(100, "Y", "New")
+    years = {"id-Old": 1980, "id-New": 2020, "id-Hits": 2015}
+
+    def go(round_id, one, two):
+        sides = (Side(n, profile(p), START, START, years) for n, p in (("Ann", one), ("Bob", two)))
+        return BY_ID[round_id].play(Draw(*sides, random.Random(1), set()))
+
+    ann, bob = go("nostalgia_merchant", a, b)
+    assert (ann.shown, bob.shown) == ("1996", "2020")
+    assert decide(BY_ID["nostalgia_merchant"], ann, bob) == "a"
+    assert [s.value for s in go("time_traveller", a, b)] == [0.6, 0]
+    assert go("time_traveller", a, many(99, "Y", "New")) is None  # Too few to judge by.
 
 
 def test_the_roast_never_gives_a_name_away_or_repeats_the_ending():
