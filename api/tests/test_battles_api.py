@@ -100,13 +100,16 @@ def test_both_players_see_the_same_battle_from_their_own_side(client):
 
 
 def guess(client, battle, right, me="alice"):
-    """Get the first `right` rounds right, run out of time on the next, and the rest wrong."""
+    """Get `right` rounds right, run out of time on the next, and the rest wrong. The one worth
+    double is last, so `right` is the points too."""
     wrong = {"a": "b", "b": "a"}
-    guesses = [
-        r["winner"] if n < right else wrong[r["winner"]] for n, r in enumerate(battle["rounds"])
-    ]
-    if right < len(guesses):
-        guesses[right] = None
+    rounds = battle["rounds"]
+    guesses = [wrong[r["winner"]] for r in rounds]
+    order = sorted(range(len(rounds)), key=lambda n: rounds[n]["points"])
+    for n in order[:right]:
+        guesses[n] = rounds[n]["winner"]
+    if right < len(rounds):
+        guesses[order[right]] = None
     return client.post(
         f"/battles/{battle['id']}/guesses", json={"guesses": guesses}, headers=auth(me)
     )
@@ -147,10 +150,16 @@ def test_guesses_count_once_and_are_checked(client):
         assert client.get(f"/battles/{part}", headers=auth()).status_code == 404
 
 
-@pytest.mark.parametrize(("right", "outcome"), [(5, "lost"), (6, "won")])
-def test_beating_the_bot_takes_six_of_ten(client, right, outcome):
+def test_the_double_points_round_counts_twice(client):
+    battle = fight(client).json()
+    assert battle["points"] == 6
+    assert guess(client, battle, 5).json()["you_guessed"] == 6
+
+
+@pytest.mark.parametrize(("right", "outcome"), [(6, "lost"), (7, "won")])
+def test_beating_the_bot_takes_seven_of_the_eleven_points(client, right, outcome):
     battle = client.post("/battles", json={}, headers=auth()).json()
-    assert battle["target"] == 6
+    assert (battle["points"], battle["target"]) == (11, 7)
     assert guess(client, battle, right).json()["outcome"] == outcome
     assert listed(client)["records"][0][outcome] == 1
 

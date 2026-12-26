@@ -17,7 +17,7 @@ from typing import Any
 
 # Not a possible Spotify id, so it can't be mistaken for someone.
 BOT = "bot#joe"
-# The share of rounds to guess right to beat him: 6 of 10. Tossing a coin gets 5.
+# The share of the points to get to beat him: 7 of 11. Tossing a coin gets about 5.
 BEATS_BOT = 0.6
 
 
@@ -45,6 +45,7 @@ class BattlesTable:
                             "you": side,
                             "winner": battle["winner"],
                             "score": battle["score"],
+                            "points": sum(r.get("points", 1) for r in battle["rounds"]),
                             "data": data,
                         },
                     }
@@ -64,10 +65,14 @@ class BattlesTable:
         return {**json.loads(gzip.decompress(bytes(data))), **found}
 
     def guess(self, user_id: str, battle: dict[str, Any], guesses: list[str | None]) -> bool:
-        """Save who `user_id` thought won each round, for both players. False if they already
-        have: the first go is the one that counts."""
+        """Save who `user_id` thought won each round, and their points, for both players. False
+        if they already have: the first go is the one that counts."""
         you, opponent = battle["you"], battle["opponent"]
-        right = sum(g == r["winner"] for g, r in zip(guesses, battle["rounds"], strict=True))
+        right = sum(
+            r.get("points", 1)
+            for g, r in zip(guesses, battle["rounds"], strict=True)
+            if g == r["winner"]
+        )
         # Their own items, not part of the battle's, so two people finishing at once can't
         # overwrite each other.
         item = {"friend_id": f"{battle['id']}#{you}", "guesses": guesses, "right": right}
@@ -103,8 +108,8 @@ class BattlesTable:
         items: list[dict[str, Any]] = []
         kwargs: dict[str, Any] = {}
         if not battle_id:
-            kwargs["ProjectionExpression"] = "friend_id, opponent, you, winner, score, #r"
-            kwargs["ExpressionAttributeNames"] = {"#r": "right"}
+            kwargs["ProjectionExpression"] = "friend_id, opponent, you, winner, score, #p, #r"
+            kwargs["ExpressionAttributeNames"] = {"#p": "points", "#r": "right"}
         while True:
             page = self.table.query(
                 KeyConditionExpression="user_id = :u"
@@ -144,7 +149,9 @@ def _listed(items: list[dict[str, Any]]) -> list[dict[str, Any]]:
         theirs = right.get(f"{battle_id}#{'b' if you == 'a' else 'a'}")
         is_bot = i["opponent"] == BOT
         length = sum(score.values())
-        target = math.ceil(length * BEATS_BOT) if is_bot else None
+        # Battles from before double points have one for each round.
+        points = int(i.get("points", length))
+        target = math.ceil(points * BEATS_BOT) if is_bot else None
         found.append(
             {
                 "id": battle_id,
@@ -153,6 +160,7 @@ def _listed(items: list[dict[str, Any]]) -> list[dict[str, Any]]:
                 "winner": i["winner"],
                 "score": score,
                 "length": length,
+                "points": points,
                 "you_guessed": mine,
                 "they_guessed": theirs,
                 "target": target,
@@ -163,7 +171,7 @@ def _listed(items: list[dict[str, Any]]) -> list[dict[str, Any]]:
 
 
 def outcome(mine: int | None, theirs: int | None, target: int | None) -> str:
-    """Most right guesses wins. The bot can't guess, so beating him means reaching `target`."""
+    """Most points wins. The bot can't guess, so beating him means reaching `target`."""
     if mine is None:
         return "your_turn"
     if target is not None:

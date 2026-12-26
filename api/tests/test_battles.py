@@ -197,13 +197,123 @@ def test_a_thousand_random_battles_follow_the_rules():
     # Fifteen can stop one short rather than use an artist twice.
     assert lengths[15, 15] > 200
     assert lengths[15, 15] + lengths[15, 14] == 250
-    # Every round turns up, and the obvious one stays rare.
-    assert set(seen) == set(BY_ID)
+    # Every round turns up, and the obvious one stays rare. Nobody here uploaded a history.
+    assert set(seen) == {r.id for r in ROUNDS if not r.history}
     assert obvious < 150  # Of 750.
     # Nearly every round has music to show, and always tapping one name rarely wins. (It can
     # when one person leads nearly everything, and most at 15, which uses nearly every round.)
     assert clueless < 300  # Of about 10,000.
     assert lopsided < 100  # Of 750, from pairs where one leads nearly everything.
+
+
+def historic(plays, skips=()):
+    return Side("Ann", {**profile(plays), "history": True, "skips": skips}, START, START + 1000)
+
+
+def ev(artist, *days):
+    """One play of an artist on each of these days."""
+    return [(d, 600, artist, f"{artist} S", 200) for d in days]
+
+
+OLD = ev("Both", *range(0, 900, 30)) + ev("Gone", *range(100, 140)) + ev("Late", *range(500, 512))
+NEW = ev("Both", *range(200, 220)) + ev("Gone", *range(120, 130), 700) + ev("Late", *range(50, 62))
+
+
+@pytest.mark.parametrize(
+    ("round_id", "expected"),
+    [
+        # "Both" is their biggest shared artist, by time.
+        ("day_one", (START + 100, START + 120)),
+        # Every 30 days from October 2024 to February 2027; April and May 2025 for Bob.
+        ("loyalist", (29, 2)),
+        ("latecomer", (450, 200)),
+        ("copycat", (1, 2)),
+        # Bob picked up "Both" and "Gone" within a year of Ann; Ann took 450 days over "Late".
+        ("influencer", (2, 0)),
+        ("trendsetter", None),  # Under five shared artists.
+        ("short_attention_span", (0.25, 0.1)),
+        ("forgotten_favourite", (40 * 200, 20 * 200)),
+        ("comeback", (30, 571)),
+    ],
+)
+def test_history_rounds_count_the_right_thing(round_id, expected):
+    a = historic(OLD, [[START, 50, 200], [START - 5, 90, 90]])
+    b = historic(NEW, [[START + 9, 10, 100]])
+    scores = BY_ID[round_id].play(Draw(a, b, random.Random(1), set()))
+    assert (scores and (scores[0].value, scores[1].value)) == (expected and pytest.approx(expected))
+
+
+def test_first_means_first_ever_even_before_the_days_they_share():
+    early = {**profile(ev("Both", 0) + ev("Both", *range(300, 320))), "history": True}
+    late = {**profile(ev("Both", *range(250, 320))), "history": True}
+    sides = (
+        Side("Ann", early, START + 250, START + 320),
+        Side("Bob", late, START + 250, START + 320),
+    )
+    a, b = BY_ID["first_blood"].play(Draw(*sides, random.Random(1), set()))
+    assert (a.shown, a.value) == ("Oct 2024", START)
+    assert decide(BY_ID["first_blood"], a, b) == "a"
+
+
+def test_history_rounds_need_both_histories():
+    a, b = listener(1, days=600), listener(2, days=600, offset=5)
+    old = {"history": True, "skips": [[START + d, 3 + d % 5, 20] for d in range(600)]}
+
+    def ids(one, two):
+        sides = Side("Ann", one, START, START + 599), Side("Bob", two, START, START + 599)
+        drawn = Counter()
+        for seed in range(60):
+            rounds = draw_rounds(*sides, 10, random.Random(seed))
+            check_rules(rounds, 10)
+            drawn.update(r["id"] for r in rounds)
+        return drawn
+
+    history = {r.id for r in ROUNDS if r.history}
+    assert not history & set(ids({**a, **old}, b))
+    assert len(history & set(ids({**a, **old}, {**b, **old}))) >= 5
+
+
+def test_the_roast_never_gives_a_name_away_or_repeats_the_ending():
+    turned_up = 0
+    for seed in range(20):
+        a = Side("Ann", listener(seed), START, START + 199)
+        b = Side("Bob", listener(seed + 50), START, START + 199)
+        scores = BY_ID["the_roast"].play(Draw(a, b, random.Random(seed), set()))
+        if not scores:  # They're too alike to tell apart.
+            continue
+        turned_up += 1
+        quote = scores[0].quote
+        assert quote == scores[1].quote
+        assert "This person" in quote
+        ending = [award["title"] for award in battles.awards(a, b).values()]
+        used = [line.format(name="This person") for title in ending for line in AWARD_LINES[title]]
+        assert quote not in used
+    assert turned_up >= 10
+
+
+def test_twists():
+    sides = (
+        Side("Ann", listener(1), START, START + 199),
+        Side("Bob", listener(2, offset=5), START, START + 199),
+    )
+    flips = set()
+    for seed in range(120):
+        length = (5, 10, 15)[seed % 3]
+        rounds = draw_rounds(*sides, length, random.Random(seed))
+        assert sorted(r["points"] for r in rounds) == [1] * (len(rounds) - 1) + [2]
+        special = Counter(r["special"] for r in rounds if r["special"])
+        assert max(special.values(), default=0) <= 1
+        assert len(special) <= (1 if length == 5 else 2)
+        if length > 5:
+            assert special["blind"] == 1
+        for r in rounds:
+            if r["special"] == "mystery":
+                assert r["a"]["name"] not in r["question"]
+                assert "this mystery artist" in r["question"]
+            if r["special"] == "blind":
+                assert r["id"] != "the_roast"
+                flips.add(r["flip"])
+    assert flips == {True, False}
 
 
 def test_no_round_is_won_on_equal_numbers():

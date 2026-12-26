@@ -7,6 +7,7 @@ import { keepGuesses, savedGuesses } from '@/lib/battles'
 import { findFor, preloadPicture } from '@/lib/pictures'
 import { useSaveGuesses } from '@/lib/queries'
 import { updateSettings, useSettings } from '@/lib/settings'
+import { blindGuess, blindTapped, pointsFor, pointsShown, twists } from '@/lib/twists'
 import type { Battle, BattleExample, BattleRound, BattleScore, Opponent, Side } from '@/lib/types'
 import { colors, radius, space } from '@/theme'
 
@@ -36,19 +37,29 @@ const pop = () => ZoomIn.springify().damping(14).stiffness(260)
 const exampleFind = (e: BattleExample) => findFor(e.kind, e, e.name)
 const pictures = (round: BattleRound) => [...round.a.examples, ...round.b.examples].map(exampleFind)
 
-function Pictures({ examples, big }: { examples: BattleExample[]; big?: boolean }) {
+function Pictures({
+  examples,
+  big,
+  hidden,
+}: {
+  examples: BattleExample[]
+  big?: boolean
+  hidden?: boolean
+}) {
   const size = big ? 128 : examples.length === 1 ? 88 : 40
   return (
     <View style={styles.pictures}>
       {examples.map((e) => (
         <Artwork
           key={`${e.kind}${e.track_id}${e.name}`}
-          name={e.name}
+          name={hidden ? '' : e.name}
+          blur={hidden}
           size={size}
           round={e.kind === 'artist'}
           find={exampleFind(e)}
         />
       ))}
+      {hidden && <Text style={styles.mystery}>?</Text>}
     </View>
   )
 }
@@ -59,6 +70,7 @@ function Half({
   label,
   score,
   shared,
+  blind,
   answer,
   onGuess,
 }: {
@@ -67,7 +79,9 @@ function Half({
   score: BattleScore
   /** Both sides are about the same thing, which is shown once above them. */
   shared: boolean
-  /** After guessing: whether this side won, and whether you picked it. */
+  /** Not guessed yet, and only the number is shown: whose is it? */
+  blind: boolean
+  /** After guessing: whether this was the one to pick, and whether you picked it. */
   answer: { won: boolean; picked: boolean } | null
   onGuess: () => void
 }) {
@@ -85,13 +99,13 @@ function Half({
       ]}
     >
       <View style={styles.who}>
-        <Fighter who={who} size={30} />
+        {!blind && <Fighter who={who} size={30} />}
         <Text style={styles.whoName} numberOfLines={1}>
-          {label}
+          {blind ? 'Yours?' : label}
         </Text>
       </View>
-      {!shared && score.examples.length > 0 && <Pictures examples={score.examples} />}
-      {!shared && (
+      {!shared && !blind && score.examples.length > 0 && <Pictures examples={score.examples} />}
+      {!shared && !blind && (
         <View>
           {/* One example is already named by its hint. */}
           {score.examples.length > 1 && (
@@ -114,6 +128,8 @@ function Half({
             Your guess
           </Text>
         </>
+      ) : blind ? (
+        <Text style={styles.number}>{score.shown}</Text>
       ) : (
         <Text style={styles.unknown} aria-hidden>
           ?
@@ -166,8 +182,8 @@ function Intro({ battle, players, onStart }: { battle: Battle; players: Players;
   const { battleTimer } = useSettings()
   const { me, opponent } = players
   const rules = battle.target !== null
-    ? `Get ${battle.target} right to beat him.`
-    : `${opponent.display_name} gets the same rounds, and most right wins.`
+    ? `One round is worth double. Get ${battle.target} of ${battle.points} points to beat him.`
+    : `One round is worth double. ${opponent.display_name} gets the same ones, and most points wins.`
   return (
     <View style={styles.intro}>
       <View style={styles.versus}>
@@ -275,6 +291,11 @@ export function GuessRounds({
   }
 
   const round = rounds[index]
+  const badges = twists(round).map((twist) => (
+    <Text key={twist} style={styles.badge}>
+      {twist}
+    </Text>
+  ))
   if (phase === 'intro') {
     return (
       <View style={styles.popUp} accessibilityLiveRegion="polite">
@@ -284,11 +305,16 @@ export function GuessRounds({
         <Animated.View entering={pop().delay(150)}>
           <Text style={styles.roundTitle}>{round.title}</Text>
         </Animated.View>
+        {badges.length > 0 && (
+          <Animated.View entering={pop().delay(350)} style={styles.badges}>
+            {badges}
+          </Animated.View>
+        )}
       </View>
     )
   }
 
-  const right = guesses.filter((g, i) => g === rounds[i].winner).length
+  const points = pointsFor(rounds, guesses)
   const answered = phase === 'answer'
   const picked = answered ? guesses[index] : null
   const correct = answered && picked === round.winner
@@ -300,15 +326,15 @@ export function GuessRounds({
     setPhase('answer')
   }
   const [one, two] = [round.a.examples, round.b.examples]
+  const same = (x: string, y: string) => x.toLowerCase() === y.toLowerCase()
   const shared =
-    one.length === 1 && two.length === 1 && one[0].name === two[0].name && round.a.hint === round.b.hint
+    one.length === 1 && two.length === 1 && same(one[0].name, two[0].name) && same(round.a.hint, round.b.hint)
+  // Blind: you tap the number you think is yours, and the two come in the battle's own order.
+  const blind = round.special === 'blind'
+  const target = blind ? you : round.winner
+  const tapped = blind && picked ? blindTapped(round, you, picked) : picked
+  const sides: Side[] = blind ? (round.flip ? ['b', 'a'] : ['a', 'b']) : [you, them]
   const last = index === rounds.length - 1
-  const half = (side: Side) => ({
-    score: round[side],
-    shared,
-    answer: answered ? { won: round.winner === side, picked: picked === side } : null,
-    onGuess: () => guess(side),
-  })
 
   return (
     <View style={styles.game}>
@@ -317,8 +343,8 @@ export function GuessRounds({
           Round {index + 1} of {rounds.length} · {round.title}
         </Text>
         {/* A new key each time the score goes up, so it pops. */}
-        <Animated.View key={right} entering={right ? pop() : undefined} style={styles.pill}>
-          <Text style={styles.pillText}>{right} right</Text>
+        <Animated.View key={points} entering={points ? pop() : undefined} style={styles.pill}>
+          <Text style={styles.pillText}>{pointsShown(points)}</Text>
         </Animated.View>
       </View>
       {answered || !battleTimer ? (
@@ -326,26 +352,39 @@ export function GuessRounds({
       ) : (
         <Clock key={index} onEnd={() => guess(null)} />
       )}
+      {badges.length > 0 && <View style={styles.badges}>{badges}</View>}
       <Text style={styles.question} accessibilityRole="header">
         {round.question}
       </Text>
-      {shared && <Pictures examples={one} big />}
+      {shared && <Pictures examples={one} big hidden={round.special === 'mystery' && !answered} />}
       <View style={styles.halves}>
-        <Half who={me} label="You" {...half(you)} />
-        <Half who={opponent} label={opponent.display_name} {...half(them)} />
+        {sides.map((side) => (
+          <Half
+            key={side}
+            who={side === you ? me : opponent}
+            label={side === you ? 'You' : opponent.display_name}
+            score={round[side]}
+            shared={shared}
+            blind={blind && !answered}
+            answer={answered ? { won: target === side, picked: tapped === side } : null}
+            onGuess={() => guess(blind ? blindGuess(round, you, side) : side)}
+          />
+        ))}
       </View>
       <View style={styles.answer} accessibilityLiveRegion="polite">
         {answered ? (
           <>
             <Animated.View entering={pop()}>
               <Text style={[styles.verdict, correct && styles.green]}>
-                {correct ? 'Right! +1' : picked ? 'Wrong' : 'Time’s up'}
+                {correct ? `Right! +${round.points ?? 1}` : picked ? 'Wrong' : 'Time’s up'}
               </Text>
             </Animated.View>
             <Text style={styles.roast}>“{round.roast}”</Text>
           </>
         ) : (
-          <Text style={styles.small}>Tap who you think it is</Text>
+          <Text style={styles.small}>
+            {blind ? 'Tap the number you think is yours' : 'Tap who you think it is'}
+          </Text>
         )}
       </View>
       {answered && (
@@ -366,7 +405,8 @@ export function GuessRounds({
 }
 
 const styles = StyleSheet.create({
-  pictures: { flexDirection: 'row', justifyContent: 'center', gap: 6 },
+  pictures: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
+  mystery: { position: 'absolute', color: colors.text, fontSize: 64, fontWeight: '800' },
   half: {
     flex: 1,
     minWidth: 0,
@@ -382,7 +422,18 @@ const styles = StyleSheet.create({
   halfPressed: { transform: [{ scale: 0.96 }], backgroundColor: 'rgba(255,255,255,0.12)' },
   halfWon: { borderColor: colors.accent, backgroundColor: 'rgba(29,185,84,0.1)' },
   halfWrong: { borderColor: colors.danger },
-  who: { flexDirection: 'row', alignItems: 'center', gap: 8, maxWidth: '100%' },
+  badges: { flexDirection: 'row', justifyContent: 'center', gap: 8 },
+  badge: {
+    color: colors.orange,
+    backgroundColor: 'rgba(251,146,60,0.15)',
+    borderRadius: 999,
+    overflow: 'hidden',
+    paddingHorizontal: 12,
+    paddingVertical: 4,
+    fontSize: 14,
+    fontWeight: '700',
+  },
+  who: { minHeight: 30, flexDirection: 'row', alignItems: 'center', gap: 8, maxWidth: '100%' },
   whoName: { color: colors.text, fontSize: 15, fontWeight: '700', flexShrink: 1 },
   names: { color: colors.text, fontSize: 12, fontWeight: '600', textAlign: 'center' },
   hint: { color: colors.muted, fontSize: 12, textAlign: 'center' },

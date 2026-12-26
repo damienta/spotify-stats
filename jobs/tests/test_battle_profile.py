@@ -5,8 +5,8 @@ from stats_jobs.battle_profile import battle_profile, pack
 from stats_jobs.stats import connect
 
 
-def write(path, rows):
-    base = {"user_id": "u1", "album_name": "Album", "source": "export"}
+def write(path, rows, source="export"):
+    base = {"user_id": "u1", "album_name": "Album", "source": source}
     path.write_text(
         "".join(json.dumps({**base, "listen_id": str(n), **r}) + "\n" for n, r in enumerate(rows)),
         encoding="utf-8",
@@ -44,3 +44,13 @@ def test_names_are_kept_once_and_times_are_on_the_listeners_clock(tmp_path):
     assert p["sec"] == [200, 200, 200]
     # 23:30 UTC in July is 00:30 in London, the next day.
     assert [m % 1440 for m in p["at"]] == [10, 20, 30]
+    # 1 January 2026 is day 20454: two plays, then a skip the day after.
+    assert p["history"] is True
+    assert p["skips"] == [[20454, 0, 2], [20455, 1, 1], [20636, 0, 1]]
+
+
+def test_without_an_uploaded_history_there_are_no_skips(tmp_path):
+    p = battle_profile(write(tmp_path / "l.jsonl", [play("2026-01-01T00:10:00Z", "One")], "api"))
+
+    assert p["history"] is False
+    assert p["skips"] == []

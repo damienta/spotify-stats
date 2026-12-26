@@ -6,6 +6,7 @@ import { keepGuesses, savedGuesses } from '@/lib/guesses'
 import { findFor, preloadPicture } from '@/lib/pictures'
 import { useSaveGuesses } from '@/lib/queries'
 import { updateSettings, useSettings } from '@/lib/settings'
+import { blindGuess, blindTapped, pointsFor, pointsShown, twists } from '@/lib/twists'
 import type { Battle, BattleExample, BattleRound, BattleScore, Opponent, Side } from '@/lib/types'
 import { cn } from '@/lib/utils'
 
@@ -33,18 +34,22 @@ const popSpring = { type: 'spring', stiffness: 420, damping: 16 } as const
 const exampleFind = (e: BattleExample) => findFor(e.kind, e, e.name)
 const pictures = (round: BattleRound) => [...round.a.examples, ...round.b.examples].map(exampleFind)
 
-function Pictures({ examples, big }: { examples: BattleExample[]; big?: boolean }) {
+function Pictures({ examples, big, hidden }: { examples: BattleExample[]; big?: boolean; hidden?: boolean }) {
   const one = examples.length === 1
   return (
-    <div className="flex max-w-full justify-center gap-1.5">
+    <div className="relative flex max-w-full justify-center gap-1.5">
+      {hidden && (
+        <span className="absolute inset-0 z-10 flex items-center justify-center text-6xl font-extrabold">?</span>
+      )}
       {examples.map((e) => (
         <Artwork
           key={`${e.kind}${e.track_id}${e.name}`}
-          name={e.name}
+          name={hidden ? '' : e.name}
           round={e.kind === 'artist'}
           find={exampleFind(e)}
           className={cn(
-            'min-w-0',
+            'min-w-0 transition-[filter] duration-500',
+            hidden && 'blur-xl',
             big ? 'size-32 text-3xl' : one ? 'size-24 text-xl sm:size-32' : 'size-11 text-xs sm:size-20 sm:text-base',
           )}
         />
@@ -59,6 +64,7 @@ function Half({
   label,
   score,
   shared,
+  blind,
   answer,
   onGuess,
 }: {
@@ -67,7 +73,9 @@ function Half({
   score: BattleScore
   /** Both sides are about the same thing, which is shown once above them. */
   shared: boolean
-  /** After guessing: whether this side won, and whether you picked it. */
+  /** Not guessed yet, and only the number is shown: whose is it? */
+  blind: boolean
+  /** After guessing: whether this was the one to pick, and whether you picked it. */
   answer: { won: boolean; picked: boolean } | null
   onGuess: () => void
 }) {
@@ -83,12 +91,12 @@ function Half({
         answer?.picked && !answer.won && 'ring-2 ring-red-400',
       )}
     >
-      <span className="flex max-w-full items-center gap-2">
-        <Fighter who={who} className="size-8 text-[10px]" />
-        <span className="truncate font-bold">{label}</span>
+      <span className="flex h-8 max-w-full items-center gap-2">
+        {!blind && <Fighter who={who} className="size-8 text-[10px]" />}
+        <span className="truncate font-bold">{blind ? 'Yours?' : label}</span>
       </span>
-      {!shared && score.examples.length > 0 && <Pictures examples={score.examples} />}
-      {!shared && (
+      {!shared && !blind && score.examples.length > 0 && <Pictures examples={score.examples} />}
+      {!shared && !blind && (
         <span className="max-w-full text-xs break-words">
           {/* One example is already named by its hint. */}
           {score.examples.length > 1 && (
@@ -110,6 +118,8 @@ function Half({
           {/* Takes up its line on both sides, so the two numbers stay level. */}
           <span className={cn('text-xs font-semibold', !answer.picked && 'invisible')}>Your guess</span>
         </>
+      ) : blind ? (
+        <span className="my-auto text-3xl font-extrabold break-words tabular sm:text-4xl">{score.shown}</span>
       ) : (
         <span aria-hidden="true" className="mt-auto text-4xl font-extrabold text-white/30">
           ?
@@ -169,8 +179,8 @@ function Intro({ battle, players, onStart }: { battle: Battle; players: Players;
           {battle.length} rounds about your real listening{opponent.is_bot ? ' and his made-up listening' : ''}.
           Tap who you think wins each one.{' '}
           {battle.target !== null
-            ? `Get ${battle.target} right to beat him.`
-            : `${opponent.display_name} gets the same rounds, and most right wins.`}
+            ? `One round is worth double. Get ${battle.target} of ${battle.points} points to beat him.`
+            : `One round is worth double. ${opponent.display_name} gets the same ones, and most points wins.`}
         </p>
       </div>
       <div className="w-full space-y-2">
@@ -254,7 +264,12 @@ export function GuessRounds({ battle, players }: { battle: Battle; players: Play
   if (phase === 'start') return <Intro battle={battle} players={players} onStart={() => setPhase('intro')} />
 
   const round = rounds[index]
-  const right = guesses.filter((g, i) => g === rounds[i].winner).length
+  const points = pointsFor(rounds, guesses)
+  const badges = twists(round).map((twist) => (
+    <span key={twist} className="rounded-full bg-orange-400/15 px-3 py-1 text-sm font-bold text-orange-300">
+      {twist}
+    </span>
+  ))
 
   if (phase === 'intro') {
     return (
@@ -265,6 +280,11 @@ export function GuessRounds({ battle, players }: { battle: Battle; players: Play
         <motion.p {...popIn} transition={{ ...popSpring, delay: 0.15 }} className="text-2xl font-bold">
           {round.title}
         </motion.p>
+        {badges.length > 0 && (
+          <motion.div {...popIn} transition={{ ...popSpring, delay: 0.35 }} className="flex gap-2 pt-2">
+            {badges}
+          </motion.div>
+        )}
       </div>
     )
   }
@@ -280,14 +300,15 @@ export function GuessRounds({ battle, players }: { battle: Battle; players: Play
     setPhase('answer')
   }
   const [one, two] = [round.a.examples, round.b.examples]
-  const shared = one.length === 1 && two.length === 1 && one[0].name === two[0].name && round.a.hint === round.b.hint
+  const same = (x: string, y: string) => x.toLowerCase() === y.toLowerCase()
+  const shared =
+    one.length === 1 && two.length === 1 && same(one[0].name, two[0].name) && same(round.a.hint, round.b.hint)
+  // Blind: you tap the number you think is yours, and the two come in the battle's own order.
+  const blind = round.special === 'blind'
+  const target = blind ? you : round.winner
+  const tapped = blind && picked ? blindTapped(round, you, picked) : picked
+  const sides: Side[] = blind ? (round.flip ? ['b', 'a'] : ['a', 'b']) : [you, them]
   const last = index === rounds.length - 1
-  const half = (side: Side) => ({
-    score: round[side],
-    shared,
-    answer: answered ? { won: round.winner === side, picked: picked === side } : null,
-    onGuess: () => guess(side),
-  })
 
   return (
     <div className="mx-auto max-w-2xl space-y-4 pt-12 md:pt-0">
@@ -297,25 +318,36 @@ export function GuessRounds({ battle, players }: { battle: Battle; players: Play
         </p>
         <motion.p
           // A new key each time the score goes up, so it pops.
-          key={right}
-          initial={right ? { scale: 1.8 } : false}
+          key={points}
+          initial={points ? { scale: 1.8 } : false}
           animate={{ scale: 1 }}
           transition={popSpring}
           className="shrink-0 rounded-full bg-accent/15 px-4 py-1 text-lg font-extrabold text-accent tabular"
         >
-          {right} right
+          {pointsShown(points)}
         </motion.p>
       </div>
       {answered || !battleTimer ? <div className="h-6" /> : <Clock key={index} onEnd={() => guess(null)} />}
+      {badges.length > 0 && <div className="flex justify-center gap-2">{badges}</div>}
       <h1 className="text-center text-2xl font-extrabold tracking-tight text-balance sm:text-3xl">{round.question}</h1>
-      {shared && <Pictures examples={one} big />}
+      {shared && <Pictures examples={one} big hidden={round.special === 'mystery' && !answered} />}
       <motion.div
         className="grid grid-cols-2 gap-3"
         animate={answered && !correct ? { x: [0, -8, 8, -5, 0] } : { x: 0 }}
         transition={{ duration: 0.35 }}
       >
-        <Half who={me} label="You" {...half(you)} />
-        <Half who={opponent} label={opponent.display_name} {...half(them)} />
+        {sides.map((side) => (
+          <Half
+            key={side}
+            who={side === you ? me : opponent}
+            label={side === you ? 'You' : opponent.display_name}
+            score={round[side]}
+            shared={shared}
+            blind={blind && !answered}
+            answer={answered ? { won: target === side, picked: tapped === side } : null}
+            onGuess={() => guess(blind ? blindGuess(round, you, side) : side)}
+          />
+        ))}
       </motion.div>
       <div aria-live="polite" className="min-h-24 space-y-1 text-center">
         {answered ? (
@@ -325,13 +357,13 @@ export function GuessRounds({ battle, players }: { battle: Battle; players: Play
               transition={popSpring}
               className={cn('text-3xl font-extrabold', correct ? 'text-accent' : 'text-orange-300')}
             >
-              {correct ? 'Right! +1' : picked ? 'Wrong' : "Time's up"}
+              {correct ? `Right! +${round.points ?? 1}` : picked ? 'Wrong' : "Time's up"}
             </motion.p>
             <p className="sr-only">{round.winner === you ? 'You' : opponent.display_name} won the round.</p>
             <p className="mx-auto max-w-prose text-muted">“{round.roast}”</p>
           </>
         ) : (
-          <p className="text-sm text-muted">Tap who you think it is</p>
+          <p className="text-sm text-muted">{blind ? 'Tap the number you think is yours' : 'Tap who you think it is'}</p>
         )}
       </div>
       {answered && (

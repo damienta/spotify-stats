@@ -18,7 +18,9 @@ from stats_jobs.stats import STREAM_THRESHOLD_MS
 
 def battle_profile(con: duckdb.DuckDBPyConnection) -> dict[str, Any]:
     """`at` is the minute each play was logged, on the listener's clock, counted from 1970, so
-    `at // 1440` is the day and `at % 1440` the time of day. Skips under 30 seconds are left out."""
+    `at // 1440` is the day and `at % 1440` the time of day. Skips under 30 seconds are left out
+    of the plays, and counted in `skips` as [day, skipped, all plays]. Only an uploaded history
+    records them; `history` says there is one, so "who played it first?" can be answered."""
     artists: dict[str, int] = {}
     albums: dict[tuple[int, str], int] = {}
     songs: dict[tuple[int, str], int] = {}
@@ -43,7 +45,19 @@ def battle_profile(con: duckdb.DuckDBPyConnection) -> dict[str, Any]:
         at.append(minute)
         song.append(s)
         sec.append(round(ms / 1000))
+    skips = con.execute(
+        """
+        SELECT epoch(played_at_local)::BIGINT // 86400, count(*) FILTER (ms_played < $threshold),
+               count(*)
+        FROM listens
+        WHERE source = 'export' AND track_name IS NOT NULL AND artist_name IS NOT NULL
+        GROUP BY 1 ORDER BY 1
+        """,
+        {"threshold": STREAM_THRESHOLD_MS},
+    ).fetchall()
     return {
+        "history": bool(skips),
+        "skips": [list(row) for row in skips],
         "artists": list(artists),
         "albums": [[name, a] for a, name in albums],
         "songs": song_rows,

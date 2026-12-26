@@ -22,18 +22,21 @@ export function Artwork({
   size,
   round,
   find,
+  blur,
 }: {
   src?: string | null
   name: string
   size: number
   round?: boolean
   find?: Find
+  /** Too blurred to recognise, for a battle's mystery artist. */
+  blur?: boolean
 }) {
   const found = usePicture(find, src, true)
   src = src || found.data?.image
   const shape = { width: size, height: size, borderRadius: round ? size / 2 : radius.art }
   if (src) {
-    return <Image source={src} style={shape} contentFit="cover" transition={200} accessible={false} />
+    return <Image source={src} style={shape} contentFit="cover" blurRadius={blur ? 40 : 0} transition={200} accessible={false} />
   }
   return (
     <View style={[styles.fallback, shape]}>

@@ -57,6 +57,9 @@ class Side:
         self.keys = [name_key(a) for a in names]
         self.names = dict(zip(self.keys, names, strict=True))
         self.albums, self.songs = profile["albums"], profile["songs"]
+        self.profile = profile
+        # Whether they've uploaded their Spotify history, so "first" really means first.
+        self.history = bool(profile.get("history"))
         self.plays = [
             (at, s, sec)
             for at, s, sec in zip(profile["at"], profile["song"], profile["sec"], strict=True)
@@ -99,6 +102,14 @@ class Side:
         return days
 
     @cached_property
+    def first_ever(self) -> dict[str, int]:
+        """The day each artist was first played, from before these two's shared days too."""
+        first: dict[str, int] = {}
+        for at, s in zip(self.profile["at"], self.profile["song"], strict=True):
+            first.setdefault(self.artist_of(s), at // DAY)
+        return first
+
+    @cached_property
     def last_played(self) -> dict[str, int]:
         return {self.artist_of(s): at // DAY for at, s, _ in self.plays}
 
@@ -116,6 +127,8 @@ class Score:
     track_id: str | None = None
     # That artist's key, so no artist comes up twice in a battle.
     artist: str | None = None
+    # The Roast only: the line to guess the subject of.
+    quote: str = ""
     # What's shown while people guess: some music and what it is, never a number.
     hint: str = ""
     examples: list[dict[str, Any]] = field(default_factory=list)
@@ -184,6 +197,18 @@ def percent(share: float) -> str:
 def day_shown(day: int) -> str:
     d = EPOCH + timedelta(days=day)
     return f"{d.day} {d:%B %Y}"
+
+
+def month_shown(day: int) -> str:
+    return f"{EPOCH + timedelta(days=day):%b %Y}"
+
+
+def wait_shown(days: int) -> str:
+    if days >= 2 * 365:
+        return f"{days / 365:.1f} years"
+    if days >= 60:
+        return f"{days / 30.4:.0f} months"
+    return f"{days} {'day' if days == 1 else 'days'}"
 
 
 def about_artist(side: Side, key: str) -> dict[str, Any]:
@@ -573,6 +598,167 @@ def ultimate_fan(d: Draw) -> Scores:
     return d.both(score)
 
 
+# The History rounds: only for two people who have both uploaded their Spotify history. Without
+# it "who played them first?" would mean "who joined this app first?".
+
+
+def _found(d: Draw, key: str) -> tuple[Score, Score]:
+    def score(me: Side) -> Score:
+        day = me.first_ever[key]
+        detail = f"first played {me.names[key]} on {day_shown(day)}"
+        return Score(day, month_shown(day), detail, **about_artist(me, key))
+
+    return score(d.a), score(d.b)
+
+
+def day_one(d: Draw) -> Scores:
+    shared = _shared(d)
+    if not shared:
+        return None
+    return _found(d, max(shared, key=lambda k: d.a.artist_secs[k] + d.b.artist_secs[k]))
+
+
+def first_blood(d: Draw) -> Scores:
+    shared = _shared(d)
+    return _found(d, d.rng.choice(shared)) if shared else None
+
+
+def loyalist(d: Draw) -> Scores:
+    def score(me: Side, _: Side) -> Score:
+        month: dict[int, int] = {}
+        for day in range(me.first, me.last + 1):
+            on = EPOCH + timedelta(days=day)
+            month[day] = on.year * 12 + on.month
+        run, key = max(
+            (longest_run({month[day] for day in days}), k) for k, days in me.artist_days.items()
+        )
+        shown = f"{run} {'month' if run == 1 else 'months'}"
+        return Score(run, shown, f"in a row of {me.names[key]}", **about_artist(me, key))
+
+    return d.both(score)
+
+
+def latecomer(d: Draw) -> Scores:
+    shared = _shared(d)
+
+    def score(me: Side, them: Side) -> Score | None:
+        late = {k: me.first_ever[k] - them.first_ever[k] for k in shared}
+        key = max(shared, key=lambda k: late[k], default=None)
+        if key is None or late[key] <= 0:
+            return None
+        detail = f"behind {them.name} on {me.names[key]}"
+        return Score(late[key], wait_shown(late[key]), detail, **about_artist(me, key))
+
+    return d.both(score)
+
+
+def _picked_up(d: Draw, detail: str, hint: str, counts: Callable[[int], bool]) -> Scores:
+    """How many shared artists each started after the other, `counts` saying how many days
+    after still counts. A negative number of days means they were first."""
+    shared = _shared(d)
+
+    def score(me: Side, them: Side) -> Score:
+        mine = [k for k in shared if counts(me.first_ever[k] - them.first_ever[k])]
+        names = {"me": me.name, "them": them.name}
+        clue = d.artists(me, sorted(mine, key=_most(me)), hint.format(**names))
+        return Score(len(mine), f"{len(mine):,} artists", detail.format(**names), **clue)
+
+    return d.both(score) if shared else None
+
+
+def copycat(d: Draw) -> Scores:
+    detail = "started after {them} already played them"
+    return _picked_up(d, detail, "{them} had them first", lambda late: late > 0)
+
+
+def influencer(d: Draw) -> Scores:
+    detail = "that {them} picked up within a year"
+    return _picked_up(d, detail, "{me}, then {them}", lambda late: -365 <= late < 0)
+
+
+def trendsetter(d: Draw) -> Scores:
+    shared = _shared(d)
+
+    def score(me: Side, them: Side) -> Score:
+        first = [k for k in shared if me.first_ever[k] < them.first_ever[k]]
+        share = len(first) / len(shared)
+        clue = d.artists(me, sorted(first, key=_most(me)), f"{me.name} played them first")
+        return Score(share, percent(share), "of the artists you share, played first", **clue)
+
+    return d.both(score) if len(shared) >= 5 else None
+
+
+def short_attention_span(d: Draw) -> Scores:
+    def score(me: Side, _: Side) -> Score | None:
+        days = [s for s in me.profile.get("skips", []) if me.first <= s[0] <= me.last]
+        plays = sum(n for *_, n in days)
+        if plays < 100:
+            return None
+        share = sum(skipped for _, skipped, _ in days) / plays
+        clue = d.artists(me, me.top[:9], "Most played")
+        return Score(share, percent(share), "of songs skipped within 30 seconds", **clue)
+
+    return d.both(score)
+
+
+def forgotten_favourite(d: Draw) -> Scores:
+    def score(me: Side, _: Side) -> Score | None:
+        gone = [k for k, day in me.last_played.items() if day <= me.last - 365]
+        if not gone:
+            return None
+        key = max(gone, key=lambda k: me.artist_secs[k])
+        secs = me.artist_secs[key]
+        detail = f"of {me.names[key]}, then nothing since {month_shown(me.last_played[key])}"
+        return Score(secs, time_shown(secs), detail, **about_artist(me, key))
+
+    return d.both(score)
+
+
+def comeback(d: Draw) -> Scores:
+    def score(me: Side, _: Side) -> Score | None:
+        best = max(
+            (
+                (after - before, key)
+                for key, n in me.artist_plays.items()
+                if n >= REAL_PLAYS
+                for days in [sorted(me.artist_days[key])]
+                for before, after in zip(days, days[1:], strict=False)
+            ),
+            default=None,
+        )
+        if not best:
+            return None
+        gap, key = best
+        detail = f"without {me.names[key]}, then back for more"
+        return Score(gap, wait_shown(gap), detail, **about_artist(me, key))
+
+    return d.both(score)
+
+
+def the_roast(d: Draw) -> Scores:
+    """A line about one of them, to guess who. Never the ones their awards will use."""
+    values = award_values(d.a), award_values(d.b)
+    ending = {award["title"] for award in awards(d.a, d.b).values()}
+    apart = [
+        title
+        for title in values[0]
+        if title not in ending
+        and abs(values[0][title][0] - values[1][title][0])
+        >= 0.1 * max(values[0][title][0], values[1][title][0])
+    ]
+    if not apart:
+        return None
+    title = d.rng.choice(apart)
+    quote = d.rng.choice(AWARD_LINES[title]).format(name="This person")
+
+    def score(me: Side, _: Side) -> Score:
+        value, shown, detail = award_values(me)[title]
+        clue = d.artists(me, me.top[:9], "Most played")
+        return Score(value, shown, detail, quote=quote, **clue)
+
+    return d.both(score)
+
+
 @dataclass(frozen=True)
 class Round:
     id: str
@@ -587,6 +773,8 @@ class Round:
     lowest_wins: bool = False
     # Too obvious to be interesting: only drawn when the decks run short.
     spare: bool = False
+    # Needs both people's uploaded Spotify history.
+    history: bool = False
 
 
 HOUR = 3600
@@ -653,6 +841,30 @@ ROUNDS = [
           "D", "variety", artist_collector, 10),
     Round("ultimate_fan", "The Ultimate Fan", "Whose listening leans hardest on one artist?",
           "D", "one artist", ultimate_fan, 0.03),
+    Round("the_roast", "The Roast", "Who is this about? “{quote}”",
+          "C", "roast", the_roast, 0),
+    Round("day_one", "The Day One", "Who found {artist} first?",
+          "A", "who was first", day_one, 0, lowest_wins=True, history=True),
+    Round("loyalist", "The Loyalist", "Who has stuck with one artist for more months in a row?",
+          "A", "loyalty", loyalist, 3, history=True),
+    Round("latecomer", "The Latecomer",
+          "Who took longer to find an artist the other already played?",
+          "A", "who was first", latecomer, 30, history=True),
+    Round("copycat", "The Copycat", "Who started more artists after the other did?",
+          "B", "influence", copycat, 3, history=True),
+    Round("influencer", "The Influencer", "Whose artists does the other pick up more?",
+          "B", "influence", influencer, 3, history=True),
+    Round("trendsetter", "The Trendsetter", "Who got to more of your shared artists first?",
+          "B", "influence", trendsetter, 0.1, history=True),
+    Round("short_attention_span", "The Short Attention Span", "Who skips more songs?",
+          "C", "skips", short_attention_span, 0.05, history=True),
+    Round("first_blood", "First Blood", "Who played {artist} first?",
+          "D", "who was first", first_blood, 0, lowest_wins=True, history=True),
+    Round("forgotten_favourite", "The Forgotten Favourite",
+          "Who gave more hours to an artist they've since abandoned?",
+          "D", "gone quiet", forgotten_favourite, 2 * HOUR, history=True),
+    Round("comeback", "The Comeback", "Who took a longer break before going back to an artist?",
+          "D", "gone quiet", comeback, 90, history=True),
 ]  # fmt: skip
 
 
@@ -689,6 +901,7 @@ def draw_rounds(
     families: set[str] = set()
     shown: set[str] = set()
     most_wins = max(length * 7 // 10, 3)
+    playable = [r for r in ROUNDS if not r.history or (a.history and b.history)]
     drawn: list[dict[str, Any]] = []
 
     def attempt(round_: Round, close: float, balanced: bool) -> bool:
@@ -710,7 +923,7 @@ def draw_rounds(
                 {
                     "id": round_.id,
                     "title": round_.title,
-                    "question": round_.question.format(artist=scores[0].name),
+                    "question": _question(round_, scores[0]),
                     "a": vars(scores[0]),
                     "b": vars(scores[1]),
                     "winner": winner,
@@ -739,13 +952,48 @@ def draw_rounds(
 
     # Deck D is the smallest and shares families with the others, so it draws first.
     for deck in "DABC":
-        take([r for r in ROUNDS if r.deck == deck and not r.spare], LENGTHS[length][deck])
-    take(ROUNDS, length - len(drawn))
-    take(ROUNDS, length - len(drawn), close=0)
-    take(ROUNDS, length - len(drawn), close=0, balanced=False)
-    take(ROUNDS, length - len(drawn), close=0, balanced=False, one_per_family=False)
+        take([r for r in playable if r.deck == deck and not r.spare], LENGTHS[length][deck])
+    take(playable, length - len(drawn))
+    take(playable, length - len(drawn), close=0)
+    take(playable, length - len(drawn), close=0, balanced=False)
+    take(playable, length - len(drawn), close=0, balanced=False, one_per_family=False)
     rng.shuffle(drawn)
+    add_twists(drawn, rng)
     return drawn
+
+
+def _question(round_: Round, score: Score, artist: str | None = None) -> str:
+    return round_.question.format(artist=artist or score.name, quote=score.quote)
+
+
+def add_twists(rounds: list[dict[str, Any]], rng: random.Random) -> None:
+    """Special rounds: the same data, asked another way. One round is worth double. One about an
+    artist you share hides who it is ("mystery"), and one shows both numbers and asks which is
+    yours ("blind", `flip` saying whether side b's comes first). Short battles get one of those."""
+    if not rounds:
+        return
+    for r in rounds:
+        r.update(points=1, special=None, flip=False)
+    rng.choice(rounds)["points"] = 2
+    by_id = {r.id: r for r in ROUNDS}
+    fits: dict[str, Callable[[dict[str, Any]], bool]] = {
+        "mystery": lambda r: "{artist}" in by_id[r["id"]].question,
+        # The Roast's line is the question, so it can't be asked with the names taken off.
+        "blind": lambda r: r["id"] != "the_roast",
+    }
+    order = ["mystery", "blind"]
+    if len(rounds) <= 5:
+        order = [rng.choice(order)]
+    for kind in order:
+        plain = [r for r in rounds if not r["special"] and fits[kind](r)]
+        if not plain:
+            continue
+        r = rng.choice(plain)
+        r["special"] = kind
+        if kind == "mystery":
+            r["question"] = _question(by_id[r["id"]], Score(**r["a"]), "this mystery artist")
+        else:
+            r["flip"] = rng.random() < 0.5
 
 
 # The ending.
@@ -761,20 +1009,21 @@ def _album_runs(side: Side) -> float:
     return same / max(len(pairs), 1)
 
 
-def award_values(side: Side) -> dict[str, tuple[float, str]]:
-    """Each award's number for this player, and how it's shown."""
+def award_values(side: Side) -> dict[str, tuple[float, str, str]]:
+    """Each award's number for this player, how it's shown, and what it is."""
     plays, songs = len(side.plays), len(side.song_plays)
     top5 = sum(n for _, n in side.song_plays.most_common(5)) / plays
     daily = side.total / (side.last - side.first + 1)
     runs = _album_runs(side)
     return {
-        "The NPC": (plays / songs, f"plays each song {plays / songs:.1f} times on average"),
-        "The One Song Merchant": (top5, f"{percent(top5)} of plays are the same 5 songs"),
-        "The Album Purist": (runs, f"{percent(runs)} of plays follow another from the same album"),
-        "The Unemployed DJ": (daily, f"{time_shown(daily)} a day"),
+        "The NPC": (plays / songs, f"{plays / songs:.1f} plays", "of each song, on average"),
+        "The One Song Merchant": (top5, percent(top5), "of plays are the same 5 songs"),
+        "The Album Purist": (runs, percent(runs), "of plays follow another from the same album"),
+        "The Unemployed DJ": (daily, time_shown(daily), "a day"),
         "The Walking Spotify Playlist": (
             songs / plays,
-            f"{100 * songs / plays:.0f} different songs in every 100 plays",
+            f"{100 * songs / plays:.0f}",
+            "different songs in every 100 plays",
         ),
     }
 
@@ -792,8 +1041,8 @@ def awards(a: Side, b: Side) -> dict[str, dict[str, str]]:
     first = best("a", "b", None)
     second = best("b", "a", first)
     return {
-        "a": {"title": first, "because": values["a"][first][1]},
-        "b": {"title": second, "because": values["b"][second][1]},
+        "a": {"title": first, "because": " ".join(values["a"][first][1:])},
+        "b": {"title": second, "because": " ".join(values["b"][second][1:])},
     }
 
 

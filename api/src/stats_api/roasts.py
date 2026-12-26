@@ -115,6 +115,50 @@ ROASTS: dict[str, list[str]] = {
         "{ws} of everything {w} plays is {wa}. Shuffle is wasted on you.",
         "{w} doesn't need a streaming service. {w} needs one {wa} CD.",
     ],
+    "the_roast": [
+        "It was {w}. The numbers don't lie, and they don't apologise either.",
+        "That was about {w}. {l} is safe, for now.",
+    ],
+    "day_one": [
+        "{w} was there in {ws}. {l} turned up in {ls} and called it a discovery.",
+        "{w} found {wa} first and will bring it up at every party.",
+    ],
+    "loyalist": [
+        "{ws} in a row of {wa}. Some marriages don't get that.",
+        "{w} has never cancelled anything, least of all {wa}.",
+    ],
+    "latecomer": [
+        "{w} took {ws} to notice {wa}. {l} did mention it.",
+        "Breaking news from {w}: {wa} is good. {l} knew {ws} ago.",
+    ],
+    "copycat": [
+        "{ws}, all played by {l} first. {w}, the homework was meant to be your own.",
+        "{w} has impeccable taste. It's {l}'s.",
+    ],
+    "influencer": [
+        "{ws} went from {w}'s phone to {l}'s. {w} would like a commission.",
+        "{l} calls it a coincidence. {w} calls it {ws}.",
+    ],
+    "trendsetter": [
+        "{w} got there first {ws} of the time and will never let it go.",
+        "{l} isn't late. {w} is just insufferably early.",
+    ],
+    "short_attention_span": [
+        "{w} skips {ws} of songs. The intro didn't stand a chance.",
+        "{w} gives a song 30 seconds to change their life, and it rarely does.",
+    ],
+    "first_blood": [
+        "{w} got to {wa} in {ws}. {l} was fashionably late.",
+        "{l} says they always liked {wa}. The records say {ls}.",
+    ],
+    "forgotten_favourite": [
+        "{ws} together, then nothing. {wa} still asks about {w}.",
+        "{w} didn't break up with {wa}. {w} just stopped replying.",
+    ],
+    "comeback": [
+        "{ws} apart, and {w} still went back to {wa}. We've all got an ex like that.",
+        "{w} left {wa} for {ws} and came back like nothing happened.",
+    ],
 }
 
 # The closing verdict: one line per player, from the award they won.

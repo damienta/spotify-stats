@@ -57,8 +57,8 @@ function OpponentItem({
 
 function PastItem({ battle }: { battle: BattleResult }) {
   const open = useOpenBattle()
-  const { opponent, outcome, you_guessed: mine, they_guessed: theirs, length } = battle
-  const score = opponent.is_bot ? `${mine} of ${length}` : `${mine} – ${theirs}`
+  const { opponent, outcome, you_guessed: mine, they_guessed: theirs, points } = battle
+  const score = opponent.is_bot ? `${mine} of ${points}` : `${mine} – ${theirs}`
   const result = {
     your_turn: 'Your turn',
     waiting: 'Waiting',

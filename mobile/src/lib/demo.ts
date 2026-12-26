@@ -2,6 +2,7 @@
 // logging in or showing anyone's real listening. The same data as the web app's demo.
 
 import { ApiError } from './errors'
+import { pointsFor } from './twists'
 import type { Battle, Outcome } from './types'
 
 const ARTISTS = ['Nova Lane', 'The Static', 'Kairo', 'Mellow Fox', 'Juno Park', 'Arlo Grey', 'Pale Sun', 'Velvet Hours', 'Oslo Rain', 'Mira Vale']
@@ -393,6 +394,10 @@ async function battles(
       .sort((a, b) => a.order - b.order)
       .slice(0, body.rounds)
       .map((r) => r.round)
+    // One round, anywhere in the battle, is worth double.
+    const double = Math.floor(Math.random() * rounds.length)
+    rounds.forEach((r, i) => (r.points = i === double ? 2 : 1))
+    const points = rounds.length + 1
     const score = { a: 0, b: 0 }
     for (const r of rounds) score[r.winner]++
     const now = new Date().toISOString().slice(0, 19).replace(/[-:]/g, '')
@@ -405,10 +410,11 @@ async function battles(
       score,
       winner: score.a === score.b ? null : score.a > score.b ? 'a' : 'b',
       length: rounds.length,
+      points,
       you_guessed: null,
       // Friends play the moment you do.
-      they_guessed: id ? Math.round(rounds.length * (0.4 + Math.random() * 0.4)) : null,
-      target: id ? null : Math.ceil(rounds.length * 0.6),
+      they_guessed: id ? Math.round(points * (0.4 + Math.random() * 0.4)) : null,
+      target: id ? null : Math.ceil(points * 0.6),
       outcome: 'your_turn',
     })
     return demoBattles[0]
@@ -425,7 +431,7 @@ async function battles(
   const found = mine.find((b) => path.startsWith(`/battles/${b.id}`))
   if (!found) throw new ApiError(404, 'not found')
   if (body.guesses) {
-    const right = body.guesses.filter((g, i) => g === found.rounds[i].winner).length
+    const right = pointsFor(found.rounds, body.guesses)
     const toBeat = found.target ?? (found.they_guessed ?? 0) + 1
     const drawn = !found.target && right === found.they_guessed
     const played: Battle = { ...found, you_guessed: right, outcome: drawn ? 'drawn' : right >= toBeat ? 'won' : 'lost' }

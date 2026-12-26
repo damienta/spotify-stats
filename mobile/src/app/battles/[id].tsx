@@ -48,7 +48,7 @@ function headline(battle: Battle, them: string): [string, string] {
     return [outcome === 'won' ? `You beat ${them}` : `${them} wins`, `You needed ${target}`]
   }
   if (outcome === 'waiting') return [`Waiting for ${them}`, 'they haven’t played yet']
-  const small = `${them} guessed ${theirs}`
+  const small = `${them} got ${theirs}`
   if (outcome === 'drawn') return ['A draw', `${small} too`]
   return [(mine ?? 0) > (theirs ?? 0) ? 'You win' : `${them} wins`, small]
 }
@@ -75,10 +75,10 @@ function Ending({ battle, players }: { battle: Battle; players: Players }) {
         <Animated.View entering={ZoomIn.springify().damping(14).stiffness(260)}>
           <Text style={styles.score}>
             {battle.you_guessed}
-            <Text style={styles.scoreOf}> of {battle.length}</Text>
+            <Text style={styles.scoreOf}> of {battle.points}</Text>
           </Text>
         </Animated.View>
-        <Text style={styles.small}>guessed right · {small}</Text>
+        <Text style={styles.small}>points for guessing right · {small}</Text>
       </View>
       <Card style={styles.centre}>
         <Text style={styles.small}>Whose listening won?</Text>
