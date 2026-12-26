@@ -19,9 +19,11 @@ import { Card, Section } from '@/components/card'
 import { QrCode, Scanner } from '@/components/friend-code'
 import { Problem, Skeleton } from '@/components/states'
 import { ApiError } from '@/lib/api'
+import { openBattles } from '@/lib/battles'
 import { minutes } from '@/lib/format'
 import {
   useAcceptRequest,
+  useBattles,
   useCodePreview,
   useDropRequest,
   useFriendCode,
@@ -40,6 +42,30 @@ import { colors, space } from '@/theme'
 
 const openFriend = (userId: string) =>
   router.push({ pathname: '/friend/[id]', params: { id: userId } })
+
+/** The way into battles, and how many are waiting for you. */
+function BattleCard() {
+  const battles = useBattles()
+  const waiting = battles.data?.battles.filter(
+    (b) => b.outcome === 'your_turn' && !b.opponent.is_bot,
+  ).length
+  return (
+    <Card style={styles.battles}>
+      <View style={styles.badge}>
+        <Ionicons name="flash" size={20} color={colors.accent} />
+      </View>
+      <View style={styles.flex}>
+        <Text style={styles.inviteTitle}>Battles</Text>
+        <Text style={styles.small}>
+          {waiting
+            ? `${waiting} ${waiting === 1 ? 'battle is' : 'battles are'} waiting for you to play.`
+            : "Your listening against a friend's, or Average Joe's. Guess who wins each round."}
+        </Text>
+      </View>
+      <SmallButton label="Battle" onPress={() => openBattles()} />
+    </Card>
+  )
+}
 
 /** Your friend code, big enough to read out, with a QR code for someone next to you. */
 function CodeCard({ first }: { first: boolean }) {
@@ -387,6 +413,7 @@ export default function Friends() {
       <Text style={styles.title} accessibilityRole="header">
         Friends
       </Text>
+      <BattleCard />
       <CodeCard first={none} />
       <AddCard />
       <RequestsSection />
@@ -417,6 +444,7 @@ const styles = StyleSheet.create({
   content: { padding: space.page, gap: space.section, paddingBottom: 40 },
   title: { color: colors.text, fontSize: 30, fontWeight: '800' },
   invite: { gap: 14, padding: 18 },
+  battles: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 18 },
   inviteHead: { flexDirection: 'row', gap: 12, alignItems: 'flex-start' },
   badge: {
     width: 40,

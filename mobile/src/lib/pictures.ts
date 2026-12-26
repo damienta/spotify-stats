@@ -3,7 +3,8 @@
 // ten to a request and one request at a time, so a long list can't flood Spotify. Each
 // answer is kept until the app closes.
 
-import { useQuery } from '@tanstack/react-query'
+import { type QueryClient, useQuery } from '@tanstack/react-query'
+import { Image } from 'expo-image'
 
 import { api } from './api'
 import { getSession } from './session'
@@ -66,17 +67,29 @@ function load(find: Find): Promise<Picture | null> {
   })
 }
 
+const pictureQuery = (find: Find) => ({
+  queryKey: ['picture', find.kind, find.trackId, find.name],
+  queryFn: () => load(find),
+  staleTime: Infinity,
+  gcTime: Infinity,
+  retry: false,
+})
+
+/** Look a picture up and download it, so it's there the moment it's needed. Never fails. */
+export async function preloadPicture(client: QueryClient, find: Find | undefined) {
+  if (!find?.trackId || getSession().status !== 'in') return
+  try {
+    const picture = await client.fetchQuery(pictureQuery(find))
+    if (picture) await Image.prefetch(picture.image)
+  } catch {
+    // It shows initials instead.
+  }
+}
+
 /** The picture for a row that has none, once `visible`; nothing when it has one already. */
 export function usePicture(find: Find | undefined, have: string | null | undefined, visible: boolean) {
   const wanted = !have && !!find?.trackId && getSession().status === 'in'
-  return useQuery({
-    queryKey: ['picture', find?.kind, find?.trackId, find?.name],
-    queryFn: () => load(find!),
-    enabled: wanted && visible,
-    staleTime: Infinity,
-    gcTime: Infinity,
-    retry: false,
-  })
+  return useQuery({ ...pictureQuery(find ?? { kind: 'track', name: '' }), enabled: wanted && visible })
 }
 
 /** A row's `find`, from the fields the stat documents carry. */

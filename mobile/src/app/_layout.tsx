@@ -49,6 +49,8 @@ export default function RootLayout() {
           <Stack.Protected guard={inside}>
             <Stack.Screen name="(tabs)" />
             <Stack.Screen name="friend/[id]" />
+            <Stack.Screen name="battles/index" />
+            <Stack.Screen name="battles/[id]" />
             <Stack.Screen name="artist/[name]" />
             <Stack.Screen name="album/[artist]/[name]" />
             <Stack.Screen name="song/[artist]/[name]" />
