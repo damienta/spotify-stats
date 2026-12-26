@@ -239,12 +239,14 @@ export function GuessRounds({
   }, [phase, index, rounds, client])
 
   const finish = () =>
-    save.mutate(guesses, {
-      onSuccess: () => {
+    // Not mutate's own onSuccess: the ending has replaced this screen by then, so it never runs.
+    void save.mutateAsync(guesses).then(
+      () => {
         keepGuesses(battle.id, null)
         onRound()
       },
-    })
+      () => undefined, // Shown below, from save.isError.
+    )
   const failed = save.isError && (
     <Text style={styles.error} accessibilityRole="alert">
       That didn’t save. Try again.

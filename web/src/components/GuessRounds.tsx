@@ -227,12 +227,14 @@ export function GuessRounds({ battle, players }: { battle: Battle; players: Play
 
   const finish = useCallback(
     (all: (Side | null)[]) =>
-      save.mutate(all, {
-        onSuccess: () => {
+      // Not mutate's own onSuccess: the ending has replaced this screen by then, so it never runs.
+      save.mutateAsync(all).then(
+        () => {
           keepGuesses(battle.id, null)
           window.scrollTo({ top: 0 })
         },
-      }),
+        () => undefined, // Shown below, from save.isError.
+      ),
     [save, battle.id],
   )
 
@@ -241,7 +243,7 @@ export function GuessRounds({ battle, players }: { battle: Battle; players: Play
     return (
       <div className="mx-auto max-w-md space-y-4 pt-20 text-center">
         <p className="font-bold">That's every round played.</p>
-        <Button size="lg" className="w-full" disabled={save.isPending} onClick={() => finish(guesses)}>
+        <Button size="lg" className="w-full" disabled={save.isPending} onClick={() => void finish(guesses)}>
           {save.isPending ? 'Saving…' : 'See the result'}
         </Button>
         {save.isError && <p role="alert" className="text-sm text-red-400">That didn't save. Try again.</p>}
@@ -339,7 +341,7 @@ export function GuessRounds({ battle, players }: { battle: Battle; players: Play
           className="w-full"
           disabled={save.isPending}
           onClick={() => {
-            if (last) return finish(guesses)
+            if (last) return void finish(guesses)
             setIndex(index + 1)
             setPhase('intro')
             window.scrollTo({ top: 0 })
