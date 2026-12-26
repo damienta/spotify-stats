@@ -77,7 +77,7 @@ data "aws_iam_policy_document" "api" {
     condition {
       test     = "StringLike"
       variable = "s3:prefix"
-      values   = ["uploads/user=*", "raw/source=api/user=*", "listens/user=*", "catalog/*"]
+      values   = ["uploads/user=*", "raw/source=api/user=*", "listens/user=*", "catalog/*", "battle/user=*"]
     }
   }
 
@@ -88,7 +88,15 @@ data "aws_iam_policy_document" "api" {
       "${aws_s3_bucket.data.arn}/uploads/user=*",
       "${aws_s3_bucket.data.arn}/raw/source=api/user=*",
       "${aws_s3_bucket.data.arn}/listens/user=*",
+      "${aws_s3_bucket.data.arn}/battle/user=*",
     ]
+  }
+
+  # POST /battles: both people's plays (stats_api.battles).
+  statement {
+    sid       = "ReadBattleProfiles"
+    actions   = ["s3:GetObject"]
+    resources = ["${aws_s3_bucket.data.arn}/battle/user=*"]
   }
 
   # POST /me/import: the one-time upload form is signed with this role, so it needs to be

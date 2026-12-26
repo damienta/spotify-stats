@@ -30,6 +30,10 @@ DELETE /friends/{id}                     remove a friend, both ways
 GET /friends/{id}/summary                a friend's top 10s, minutes this week, streak
 GET /friends/{id}/compare                taste match %, artists you both love, theirs new to you
 GET /friends/leaderboard                 me and my friends by minutes this week
+POST /battles {friend_id, rounds}        battle a friend, or Average Joe without a friend_id
+GET /battles                             my past battles and my record against each opponent
+GET /battles/{id}                        one battle: its rounds, winner, awards and verdict
+POST /battles/{id}/guesses {guesses}     who I think won each round (once); most right wins
 """
 
 from __future__ import annotations
@@ -37,6 +41,7 @@ from __future__ import annotations
 import json
 import logging
 import os
+import random
 import re
 import secrets
 import time
@@ -54,6 +59,10 @@ from fastapi.responses import RedirectResponse
 from mangum import Mangum
 from pydantic import BaseModel, Field
 
+from stats_api.average_joe import NAME as BOT_NAME
+from stats_api.average_joe import average_joe
+from stats_api.battle_store import BOT, BattlesTable
+from stats_api.battles import NotEnough, battle, unpack
 from stats_api.friends import (
     MAX_FRIENDS,
     MAX_PENDING,
@@ -86,6 +95,7 @@ from stats_ingest.storage import (
     UsersTable,
     album_stat_name,
     artist_stat_name,
+    battle_profile_key,
     delete_prefix,
     env,
     new_user,
@@ -145,6 +155,10 @@ def get_friends() -> FriendsTable:
     return FriendsTable(boto3.resource("dynamodb").Table(env("FRIENDS_TABLE")))
 
 
+def get_battles(friends: Annotated[FriendsTable, Depends(get_friends)]) -> BattlesTable:
+    return BattlesTable(friends.table)
+
+
 @lru_cache
 def get_s3() -> Any:
     return boto3.client("s3")
@@ -168,6 +182,7 @@ SettingsDep = Annotated[Settings, Depends(get_settings)]
 UsersDep = Annotated[UsersTable, Depends(get_users)]
 StatsDep = Annotated[Any, Depends(get_stats_table)]
 FriendsDep = Annotated[FriendsTable, Depends(get_friends)]
+BattlesDep = Annotated[BattlesTable, Depends(get_battles)]
 HttpDep = Annotated[httpx.Client, Depends(get_http)]
 S3Dep = Annotated[Any, Depends(get_s3)]
 BucketDep = Annotated[str, Depends(get_bucket)]
@@ -571,15 +586,18 @@ def delete_me(
     users: UsersDep,
     stats: StatsDep,
     friends: FriendsDep,
+    battles: BattlesDep,
     s3: S3Dep,
     bucket: BucketDep,
 ) -> None:
     """Delete the account. The user record goes first, so the poller and the stats job stop
-    picking this user up; then their friendships, both ways; then their stat documents; then
-    every file of plays in S3. The shared picture cache holds no personal data, so it stays."""
+    picking this user up; then their friendships and battles, both ways; then their stat
+    documents; then every file of plays in S3. The shared picture cache holds no personal data,
+    so it stays."""
     users.delete(user_id)
     _now_playing_cache.pop(user_id, None)
     friendships = friends.remove_all(user_id)
+    battles.remove(user_id)
     stat_names, kwargs = [], {}
     while True:
         page = stats.query(
@@ -746,11 +764,14 @@ def list_friends(
 
 
 @app.delete("/friends/{friend_id}", status_code=204)
-def remove_friend(user_id: UserIdDep, friends: FriendsDep, friend_id: str) -> None:
+def remove_friend(
+    user_id: UserIdDep, friends: FriendsDep, battles: BattlesDep, friend_id: str
+) -> None:
     try:
         friends.remove(user_id, friend_id)
     except NotFriends:
         raise HTTPException(404, "not found") from None
+    battles.remove(user_id, friend_id)
 
 
 def _minutes_this_week(stats: Any, user_ids: list[str]) -> dict[str, int]:
@@ -851,6 +872,141 @@ def friend_compare(user_id: UserIdDep, them: FriendDep, stats: StatsDep) -> dict
         "both_love": both_love(mine, theirs),
         "new_to_you": new_to_you(theirs, mine + mine_ever),
     }
+
+
+# Battles. A friend's sharing setting covers these too: off hides every battle with them.
+
+
+class NewBattle(BaseModel):
+    # Without a friend, it's against Average Joe.
+    friend_id: str | None = Field(default=None, max_length=200)
+    rounds: Literal[5, 10, 15] = 10
+
+
+class Guesses(BaseModel):
+    # A side for each round, or null where time ran out.
+    guesses: list[Literal["a", "b"] | None] = Field(max_length=15)
+
+
+def _battle_profile(s3: Any, bucket: str, user_id: str) -> dict[str, Any] | None:
+    try:
+        return unpack(s3.get_object(Bucket=bucket, Key=battle_profile_key(user_id))["Body"].read())
+    except s3.exceptions.NoSuchKey:
+        return None
+
+
+def _opponents(user_id: str, users: UsersTable, friends: FriendsTable) -> dict[str, str]:
+    """Who the user may battle, and see battles with: sharing friends (if the user shares too),
+    by id with their names, and always the bot."""
+    people = users.get_many([user_id, *(f.friend_id for f in friends.of(user_id))])
+    me = people.pop(user_id, None)
+    names = {i: p.display_name for i, p in people.items() if p.share_with_friends}
+    return {**(names if me and me.share_with_friends else {}), BOT: BOT_NAME}
+
+
+@app.post("/battles", status_code=201)
+def new_battle(
+    user_id: UserIdDep,
+    users: UsersDep,
+    friends: FriendsDep,
+    battles: BattlesDep,
+    s3: S3Dep,
+    bucket: BucketDep,
+    body: NewBattle,
+) -> dict[str, Any]:
+    opponent = body.friend_id or BOT
+    names = _opponents(user_id, users, friends)
+    if opponent not in names:
+        raise HTTPException(404, "not found")
+    me = users.get(user_id)
+    if me is None:
+        raise HTTPException(404, "unknown user")
+    mine = _battle_profile(s3, bucket, user_id)
+    if mine is None:
+        raise HTTPException(409, "your stats are still being built")
+    if opponent == BOT:
+        theirs = average_joe(user_id, mine)
+    else:
+        theirs = _battle_profile(s3, bucket, opponent)
+    if theirs is None:
+        raise HTTPException(409, f"{names[opponent]}'s stats are still being built")
+    previous = next((b["id"] for b in battles.of(user_id) if b["opponent"] == opponent), None)
+    try:
+        result = battle(
+            (me.display_name, mine),
+            (names[opponent], theirs),
+            body.rounds,
+            random.Random(),
+            battles.get(user_id, previous) if previous else None,
+        )
+    except NotEnough:
+        raise HTTPException(409, "not enough listening over the same days yet") from None
+    battle_id = battles.add(user_id, opponent, result)
+    return _shown(battles.get(user_id, battle_id), names[opponent])
+
+
+def _shown(found: dict[str, Any], opponent_name: str) -> dict[str, Any]:
+    is_bot = found["opponent"] == BOT
+    return {
+        **found,
+        "opponent": {
+            "user_id": None if is_bot else found["opponent"],
+            "display_name": opponent_name,
+            "is_bot": is_bot,
+        },
+    }
+
+
+@app.get("/battles")
+def list_battles(
+    user_id: UserIdDep, users: UsersDep, friends: FriendsDep, battles: BattlesDep
+) -> dict[str, Any]:
+    names = _opponents(user_id, users, friends)
+    mine = [_shown(b, names[b["opponent"]]) for b in battles.of(user_id) if b["opponent"] in names]
+    records: dict[str | None, dict[str, Any]] = {}
+    for b in mine:
+        if b["outcome"] in ("your_turn", "waiting"):
+            continue
+        record = records.setdefault(
+            b["opponent"]["user_id"], {**b["opponent"], "won": 0, "lost": 0, "drawn": 0}
+        )
+        record[b["outcome"]] += 1
+    return {"battles": mine[:20], "records": list(records.values())}
+
+
+def _find_battle(
+    user_id: str, users: UsersTable, friends: FriendsTable, battles: BattlesTable, battle_id: str
+) -> tuple[dict[str, Any], str]:
+    """A battle of mine, and its opponent's name. A 404 if they've gone, or sharing is off."""
+    names = _opponents(user_id, users, friends)
+    found = battles.get(user_id, battle_id)
+    if found is None or found["opponent"] not in names:
+        raise HTTPException(404, "not found")
+    return found, names[found["opponent"]]
+
+
+@app.get("/battles/{battle_id}")
+def get_battle(
+    user_id: UserIdDep, users: UsersDep, friends: FriendsDep, battles: BattlesDep, battle_id: str
+) -> dict[str, Any]:
+    return _shown(*_find_battle(user_id, users, friends, battles, battle_id))
+
+
+@app.post("/battles/{battle_id}/guesses")
+def save_guesses(
+    user_id: UserIdDep,
+    users: UsersDep,
+    friends: FriendsDep,
+    battles: BattlesDep,
+    battle_id: str,
+    body: Guesses,
+) -> dict[str, Any]:
+    found, name = _find_battle(user_id, users, friends, battles, battle_id)
+    if len(body.guesses) != len(found["rounds"]):
+        raise HTTPException(422, "one guess for each round")
+    if not battles.guess(user_id, found, body.guesses):
+        raise HTTPException(409, "you've already played this one")
+    return _shown(battles.get(user_id, battle_id), name)
 
 
 handler = Mangum(app, lifespan="off")

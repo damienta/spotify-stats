@@ -1,0 +1,58 @@
+"""One person's plays in a compact file, for the API to compare in a battle (stats_api.battles).
+
+The stat documents stop at top 100s, which is too little to answer "who has the most artists the
+other has never played?". The API has no DuckDB to read the listens with, so the job saves the
+few fields battles need: names once each, then one number per play in parallel lists.
+"""
+
+from __future__ import annotations
+
+import gzip
+import json
+from typing import Any
+
+import duckdb
+
+from stats_jobs.stats import STREAM_THRESHOLD_MS
+
+
+def battle_profile(con: duckdb.DuckDBPyConnection) -> dict[str, Any]:
+    """`at` is the minute each play was logged, on the listener's clock, counted from 1970, so
+    `at // 1440` is the day and `at % 1440` the time of day. Skips under 30 seconds are left out."""
+    artists: dict[str, int] = {}
+    albums: dict[tuple[int, str], int] = {}
+    songs: dict[tuple[int, str], int] = {}
+    song_rows: list[list[Any]] = []
+    at, song, sec = [], [], []
+    for minute, track, artist, album, track_id, ms in con.execute(
+        """
+        SELECT epoch(played_at_local)::BIGINT // 60, track_name, artist_name, album_name,
+               track_id, ms_played
+        FROM listens
+        WHERE ms_played >= $threshold AND track_name IS NOT NULL AND artist_name IS NOT NULL
+        ORDER BY played_at_local, listen_id
+        """,
+        {"threshold": STREAM_THRESHOLD_MS},
+    ).fetchall():
+        a = artists.setdefault(artist, len(artists))
+        b = albums.setdefault((a, album or ""), len(albums))
+        s = songs.get((a, track))
+        if s is None:
+            s = songs[(a, track)] = len(songs)
+            song_rows.append([track, a, b, track_id])
+        at.append(minute)
+        song.append(s)
+        sec.append(round(ms / 1000))
+    return {
+        "artists": list(artists),
+        "albums": [[name, a] for a, name in albums],
+        "songs": song_rows,
+        "at": at,
+        "song": song,
+        "sec": sec,
+    }
+
+
+def pack(profile: dict[str, Any]) -> bytes:
+    body = json.dumps(profile, ensure_ascii=False, separators=(",", ":")).encode()
+    return gzip.compress(body)
