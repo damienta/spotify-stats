@@ -1,5 +1,5 @@
 import { motion } from 'framer-motion'
-import { UserMinus } from 'lucide-react'
+import { Swords, UserMinus } from 'lucide-react'
 import { type ReactNode, useState } from 'react'
 
 import { Artwork } from '@/components/Artwork'
@@ -11,6 +11,7 @@ import SpotlightCard from '@/components/SpotlightCard'
 import { Problem, Skeleton } from '@/components/States'
 import { Button } from '@/components/ui/button'
 import { ApiError } from '@/lib/api'
+import { useOpenBattle } from '@/lib/battles'
 import { useOpenArtist } from '@/lib/artist'
 import { count } from '@/lib/format'
 import { fadeTransition } from '@/lib/motion'
@@ -161,8 +162,8 @@ function RemoveFriend({
     <div role="alert" className="space-y-3 rounded-2xl border border-red-500/40 bg-red-500/10 p-4">
       <p className="font-semibold">Remove {name}?</p>
       <p className="text-sm text-muted">
-        You'll stop seeing each other's stats. They won't be told, and you can add each other again
-        with a new link.
+        You'll stop seeing each other's stats, and your battles are deleted. They won't be told, and
+        you can add each other again with a friend code.
       </p>
       {remove.isError && (
         <p className="text-sm text-red-400">That didn't work. Try again in a minute.</p>
@@ -185,6 +186,7 @@ function RemoveFriend({
 
 /** A friend's page: their summary, and how your tastes compare. */
 export function Friend({ userId, onBack }: { userId: string; onBack: () => void }) {
+  const openBattle = useOpenBattle()
   const summary = useFriendSummary(userId)
   const compare = useCompare(userId)
   const gone = summary.error instanceof ApiError && summary.error.status === 404
@@ -223,6 +225,10 @@ export function Friend({ userId, onBack }: { userId: string; onBack: () => void 
                   className="justify-center sm:justify-start"
                 />
               </h1>
+              <Button className="mt-2" onClick={() => openBattle({ with: userId })}>
+                <Swords className="size-4" />
+                Battle
+              </Button>
             </div>
             <div className="flex flex-col items-center gap-1">
               {compare.data ? (

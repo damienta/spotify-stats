@@ -3,6 +3,7 @@
 
 // Used only inside functions, so the import cycle with api.ts is safe.
 import { ApiError } from './api'
+import type { Battle, Outcome } from './types'
 
 const DEMO_KEY = 'spotify-stats.demo'
 
@@ -363,6 +364,7 @@ function friends(path: string, method: string, body: { code?: string }): unknown
   if (method === 'DELETE') {
     if (!demoState.friends.includes(id)) throw new ApiError(404, 'not found')
     demoState.friends = demoState.friends.filter((f) => f !== id)
+    demoBattles.splice(0, Infinity, ...demoBattles.filter((b) => b.opponent.user_id !== id))
     return undefined
   }
   const f = visible(id)
@@ -392,6 +394,70 @@ function friends(path: string, method: string, body: { code?: string }): unknown
   }
 }
 
+// Battles: one that the real game played on made-up listening (demoBattle.json). Each demo battle
+// deals some of its rounds, with the opponent's name put in.
+const demoBattles: Battle[] = []
+
+async function battles(
+  path: string,
+  method: string,
+  body: { friend_id?: string | null; rounds?: number; guesses?: (string | null)[] },
+) {
+  const opponentIds = [null, ...(demoState.share ? demoState.friends.filter((id) => person(id)!.sharing) : [])]
+  const mine = demoBattles.filter((b) => opponentIds.includes(b.opponent.user_id))
+  if (path === '/battles' && method === 'POST') {
+    const id = body.friend_id ?? null
+    if (!opponentIds.includes(id)) throw new ApiError(404, 'not found')
+    const { default: played } = await import('./demoBattle.json')
+    const name = id ? person(id)!.display_name : 'Average Joe'
+    const told = JSON.parse(JSON.stringify(played).replaceAll('Average Joe', name)) as Battle
+    const rounds = told.rounds
+      .map((round) => ({ round, order: Math.random() }))
+      .sort((a, b) => a.order - b.order)
+      .slice(0, body.rounds)
+      .map((r) => r.round)
+    const score = { a: 0, b: 0 }
+    for (const r of rounds) score[r.winner]++
+    const now = new Date().toISOString().slice(0, 19).replace(/[-:]/g, '')
+    demoBattles.unshift({
+      ...told,
+      id: `${now}-${demoBattles.length}`,
+      opponent: { user_id: id, display_name: name, is_bot: !id },
+      you: 'a',
+      rounds,
+      score,
+      winner: score.a === score.b ? null : score.a > score.b ? 'a' : 'b',
+      length: rounds.length,
+      you_guessed: null,
+      // Friends play the moment you do.
+      they_guessed: id ? Math.round(rounds.length * (0.4 + Math.random() * 0.4)) : null,
+      target: id ? null : Math.ceil(rounds.length * 0.6),
+      outcome: 'your_turn',
+    })
+    return demoBattles[0]
+  }
+  if (path === '/battles') {
+    const records = opponentIds.flatMap((id) => {
+      const with_ = mine.filter((b) => b.opponent.user_id === id && b.outcome !== 'your_turn')
+      if (!with_.length) return []
+      const count = (outcome: Outcome) => with_.filter((b) => b.outcome === outcome).length
+      return [{ ...with_[0].opponent, won: count('won'), lost: count('lost'), drawn: count('drawn') }]
+    })
+    return { battles: mine.slice(0, 20), records }
+  }
+  const found = mine.find((b) => path.startsWith(`/battles/${b.id}`))
+  if (!found) throw new ApiError(404, 'not found')
+  if (body.guesses) {
+    const right = body.guesses.filter((g, i) => g === found.rounds[i].winner).length
+    const toBeat = found.target ?? (found.they_guessed ?? 0) + 1
+    const drawn = !found.target && right === found.they_guessed
+    const played: Battle = { ...found, you_guessed: right, outcome: drawn ? 'drawn' : right >= toBeat ? 'won' : 'lost' }
+    demoBattles[demoBattles.indexOf(found)] = played
+    return played
+  }
+  return found
+}
+
 /** Answers an API path the way the real API would, after a short pretend network delay. */
 export async function demoApi(path: string, send?: { method: string; body?: unknown }): Promise<unknown> {
   await new Promise((r) => setTimeout(r, 250))
@@ -403,6 +469,7 @@ export async function demoApi(path: string, send?: { method: string; body?: unkn
     return { user_id: 'demo', display_name: 'Demo listener', share_with_friends: demoState.share }
   }
   if (url.pathname.startsWith('/friends')) return friends(url.pathname, method, (send?.body ?? {}) as { code?: string })
+  if (url.pathname.startsWith('/battles')) return battles(url.pathname, method, (send?.body ?? {}) as object)
   if (url.pathname === '/me/now-playing') return { is_playing: true, progress_ms: 61_000, track: track(0) }
   if (url.pathname === '/me/recent') {
     const limit = Number(url.searchParams.get('limit') ?? 20)

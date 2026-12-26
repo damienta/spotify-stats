@@ -6,7 +6,7 @@ export function Terms() {
     <LegalPage
       title="Terms"
       intro="The short version: it's a free personal project, use it for your own listening, and it comes with no promises."
-      updated="30 October 2026"
+      updated="25 December 2026"
     >
       <Part title="Using Stats">
         <p>
@@ -17,9 +17,11 @@ export function Terms() {
 
       <Part title="Your data">
         <p>
-          Your listening history stays yours. We use it only to show you your stats, as described
-          in the <a href="/privacy" className="text-accent underline underline-offset-2">privacy page</a>,
-          and you can delete it from Settings at any time.
+          Your listening history stays yours. We use it to show you your stats, and for the
+          friend features you use. Adding someone as a friend lets them see a summary of your
+          listening and battle you, which compares your histories, so only add people you trust. The
+          details are in the <a href="/privacy" className="text-accent underline underline-offset-2">privacy page</a>.
+          You can turn sharing off, or delete everything, in Settings at any time.
         </p>
       </Part>
 

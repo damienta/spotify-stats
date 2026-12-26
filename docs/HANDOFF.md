@@ -1,12 +1,12 @@
 # Handoff
 
-Where the project stands on 16 December 2026, how to run it, and what's next. For how it works,
+Where the project stands on 25 December 2026, how to run it, and what's next. For how it works,
 read [architecture/README.md](architecture/README.md); for why, read
 [architecture/decisions.md](architecture/decisions.md); for pictures and caching, read
 [architecture/caching.md](architecture/caching.md). Plans for bigger pieces are in
 [plans/](plans/): [plans/friends.md](plans/friends.md) (built) and
-[plans/mobile.md](plans/mobile.md) (built) and [plans/battles.md](plans/battles.md) (planned,
-not built).
+[plans/mobile.md](plans/mobile.md) (built) and [plans/battles.md](plans/battles.md) (API
+and website built, phone app not).
 
 ## What it is
 
@@ -156,10 +156,10 @@ the app sees them. The web app is different: merging to `main` puts it on the si
 ## Next steps
 
 ### Waiting on a go-ahead
-- **#83 + #85 (pictures)**: one plan for both, saved at `infra/live/pictures.tfplan` (API and
-  stats IAM, and all three Lambdas; it replaces `steady-artwork.tfplan`). Apply, then merge #83,
-  retarget #85 to `main`, merge #85.
-- **#84 phone polish**: phone only, nothing to deploy. Merge whenever.
+- **Battles (#86 the API and data, then the website on `feat/battles-web`)**: apply
+  `infra/live/battles.tfplan`, merge #86, merge the website, then rebuild everyone's stats with
+  `{"force": true}` so the battle files exist. Do them together: the new Privacy wording has to
+  go live with battles.
 
 ### Damien's to-do list
 1. **Try the phone app on your phone**: reload Expo Go, go through all six tabs, the artist,
@@ -173,10 +173,11 @@ the app sees them. The web app is different: merging to `main` puts it on the si
    history". When the email comes (can take days), upload the zip from Settings → Open import,
    then tell Claude so it can check `uploads/` emptied and `source=export/history-*.jsonl`
    appeared.
-5. **Check pictures fill in** once #83 and #85 are live: open Top → Show top 100 or an artist
+5. **Check pictures fill in** (#83 and #85 are live): open Top → Show top 100 or an artist
    page with initials; pictures should appear within a few seconds.
 6. **On the phone**: try Settings → Import (pick the zip), High contrast, and pull to refresh.
-7. **Answer the battles questions** at the end of [plans/battles.md](plans/battles.md).
+7. **Battles**: read the roasts in `api/src/stats_api/roasts.py`, tell existing friends what
+   battles will show them, then play a few and note any round that's boring, wrong or unfair.
 8. **Turn off GitHub emails** if you want none: GitHub → Settings → Notifications → Actions,
    untick Email.
 9. **Pick a name** for the app ("Stats" for now; "Rewind" and "Encore" suggested; no "Spotify").
@@ -189,8 +190,8 @@ the app sees them. The web app is different: merging to `main` puts it on the si
     others), and close #69 when you no longer want it.
 
 ### Claude's build list, in order
-1. **Battles with friends**, once the questions in [plans/battles.md](plans/battles.md) are
-   answered: API and storage, scoring in the stats job, website, phone, then the quiz.
+1. **Battles**, the rest of [plans/battles.md](plans/battles.md): fix what playing them shows,
+   then the phone app, History and special rounds, and Lookup rounds.
 2. **QR code as a pop-up** (optional): bigger and easier to scan in person, on web and phone.
 3. **Full history on Recently played** (R3): "Load more" from stored plays, and search.
 4. **Ticketmaster affiliate links** on Gigs, once the Impact account exists.
@@ -199,6 +200,8 @@ the app sees them. The web app is different: merging to `main` puts it on the si
 Done in December: phone polish (#84), pictures when shown (#85). The Top tab keeps its name.
 
 ### Ideas, not yet planned
+- Faster battles between two people who both have hundreds of thousands of plays: two 430,000-play
+  histories over 15 rounds take 5 s on the PC, and the API Lambda is slower with a 15 s limit.
 - Live (real-time) battles over WebSockets, after the plan in plans/battles.md.
 - Apple Music support.
 - Genres from Last.fm or MusicBrainz (Spotify no longer returns them), then a Genres tab.

@@ -1,4 +1,4 @@
-import { Check, ChevronRight, Copy, QrCode as QrCodeIcon, ScanLine, Search, UserPlus } from 'lucide-react'
+import { Check, ChevronRight, Copy, QrCode as QrCodeIcon, ScanLine, Search, Swords, UserPlus } from 'lucide-react'
 import { useCallback, useState } from 'react'
 
 import { Artwork } from '@/components/Artwork'
@@ -10,9 +10,11 @@ import SpotlightCard from '@/components/SpotlightCard'
 import { Problem, Skeleton } from '@/components/States'
 import { Button } from '@/components/ui/button'
 import { ApiError } from '@/lib/api'
+import { useOpenBattle } from '@/lib/battles'
 import { useOpenFriend } from '@/lib/friends'
 import {
   useAcceptRequest,
+  useBattles,
   useCodePreview,
   useDropRequest,
   useFriendCode,
@@ -52,7 +54,8 @@ function CodeCard({ first }: { first: boolean }) {
           <p className="font-bold">{first ? 'Add your first friend' : 'Your friend code'}</p>
           <p className="text-sm text-muted">
             Friends type it in, or scan it, to send you a request. You choose who to accept, then
-            you see each other's top 10s, this week's minutes and how your tastes compare.
+            you see each other's top 10s, this week's minutes and how your tastes compare, and can
+            battle each other.
           </p>
         </div>
       </div>
@@ -184,6 +187,11 @@ function AddCard() {
             )}
           </div>
         )}
+        {who && !scanning && !who.is_you && !who.already_friends && (
+          <p className="pt-2 text-xs text-faint">
+            Being friends means you can battle each other, which compares your listening histories.
+          </p>
+        )}
         {send.isError && <Problem error={send.error} onRetry={() => send.mutate(typed)} />}
       </div>
     </SpotlightCard>
@@ -232,6 +240,11 @@ function RequestsSection() {
             </li>
           ))}
         </ul>
+        {incoming.length > 0 && (
+          <p className="px-2 pb-2 text-xs text-faint">
+            Being friends means you can battle each other, which compares your listening histories.
+          </p>
+        )}
         {(accept.isError || drop.isError) && (
           <p className="px-2 pb-2 text-xs text-red-400">
             That didn’t work. Refresh and try again.
@@ -344,6 +357,28 @@ function FriendItem({ friend }: { friend: Friend }) {
   )
 }
 
+function BattleCard() {
+  const openBattle = useOpenBattle()
+  const battles = useBattles()
+  const waiting = battles.data?.battles.filter((b) => b.outcome === 'your_turn' && !b.opponent.is_bot).length
+  return (
+    <SpotlightCard className="flex flex-wrap items-center gap-4 p-5">
+      <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-accent/15 text-accent">
+        <Swords className="size-5" />
+      </span>
+      <div className="min-w-0 flex-1 basis-52">
+        <p className="font-bold">Battles</p>
+        <p className="text-sm text-muted">
+          {waiting
+            ? `${waiting} ${waiting === 1 ? 'battle is' : 'battles are'} waiting for you to play.`
+            : "Your listening against a friend's, or Average Joe's. Guess who wins each round."}
+        </p>
+      </div>
+      <Button onClick={() => openBattle({})}>Battle</Button>
+    </SpotlightCard>
+  )
+}
+
 export function Friends() {
   const friends = useFriends()
   const none = friends.data?.length === 0
@@ -352,6 +387,7 @@ export function Friends() {
       <h1 className="text-3xl font-extrabold tracking-tight sm:text-4xl">
         <BlurText text="Friends" delay={0} />
       </h1>
+      <BattleCard />
       <div className="grid gap-4 lg:grid-cols-2">
         <CodeCard first={none} />
         <AddCard />

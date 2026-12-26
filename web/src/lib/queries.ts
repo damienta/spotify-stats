@@ -5,6 +5,9 @@ import type {
   AlbumPage,
   TrackPage,
   ArtistPage,
+  Battle,
+  BattleLength,
+  Battles,
   Compare,
   Friend,
   FriendSummary,
@@ -14,6 +17,7 @@ import type {
   Me,
   NowPlaying,
   Recent,
+  Side,
 } from './types'
 
 // A 4xx won't fix itself on retry (not built yet, reconnect needed); anything else might.
@@ -215,6 +219,61 @@ export function useCompare(userId: string) {
     queryFn: () => api<Compare>(`/friends/${encodeURIComponent(userId)}/compare`),
     retry,
     staleTime: 5 * 60_000,
+  })
+}
+
+// Battles. They share the 'friends' key too: removing someone deletes yours with them, and
+// turning sharing off hides them.
+
+export function useBattles() {
+  return useQuery({
+    queryKey: ['friends', 'battles'],
+    queryFn: () => api<Battles>('/battles'),
+    retry,
+  })
+}
+
+export function useBattle(id: string) {
+  return useQuery({
+    queryKey: ['friends', 'battle', id],
+    queryFn: () => api<Battle>(`/battles/${encodeURIComponent(id)}`),
+    retry,
+    // The rounds never change, but your friend may have played since.
+    staleTime: 60_000,
+    refetchOnWindowFocus: (query) => query.state.data?.outcome === 'waiting',
+  })
+}
+
+/** Start a battle: with a friend, or with the bot when `friendId` is null. */
+export function useStartBattle() {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: ({ friendId, rounds }: { friendId: string | null; rounds: BattleLength }) =>
+      api<Battle>('/battles', { method: 'POST', body: { friend_id: friendId, rounds } }),
+    onSuccess: (battle) => {
+      client.setQueryData(['friends', 'battle', battle.id], battle)
+      return client.invalidateQueries({ queryKey: ['friends', 'battles'] })
+    },
+  })
+}
+
+/** Send who you thought won each round (null: out of time). Counts once. */
+export function useSaveGuesses(id: string) {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: (guesses: (Side | null)[]) =>
+      api<Battle>(`/battles/${encodeURIComponent(id)}/guesses`, { method: 'POST', body: { guesses } })
+        // Already played, say on your phone: that go counts, so show it.
+        .catch((error) => {
+          if (error instanceof ApiError && error.status === 409) {
+            return api<Battle>(`/battles/${encodeURIComponent(id)}`)
+          }
+          throw error
+        }),
+    onSuccess: (battle) => {
+      client.setQueryData(['friends', 'battle', id], battle)
+      return client.invalidateQueries({ queryKey: ['friends', 'battles'] })
+    },
   })
 }
 

@@ -280,3 +280,76 @@ export interface Compare {
   both_love: (PublicRow & { your_rank: number; their_rank: number })[]
   new_to_you: PublicRow[]
 }
+
+// Battles (api/src/stats_api/app.py, /battles routes).
+
+export type Side = 'a' | 'b'
+export type BattleLength = 5 | 10 | 15
+
+export interface Opponent {
+  /** null for the bot. */
+  user_id: string | null
+  display_name: string
+  is_bot: boolean
+}
+
+/** Most right guesses wins; against the bot, reaching `target` does. */
+export type Outcome = 'your_turn' | 'waiting' | 'won' | 'lost' | 'drawn'
+
+/** A battle, as listed. `winner` and `score` are whose listening won, not who guessed best. */
+export interface BattleResult {
+  id: string
+  opponent: Opponent
+  /** Which side you are. */
+  you: Side
+  /** null: a draw. */
+  winner: Side | null
+  score: Record<Side, number>
+  /** How many rounds. */
+  length: number
+  /** Rounds guessed right; null until played. */
+  you_guessed: number | null
+  they_guessed: number | null
+  /** Against the bot: how many right guesses win. */
+  target: number | null
+  outcome: Outcome
+}
+
+/** A bit of music, to find a picture for. */
+export interface BattleExample {
+  kind: 'artist' | 'track' | 'album'
+  name: string
+  track_id: string | null
+}
+
+export interface BattleScore {
+  shown: string
+  detail: string
+  /** Shown while guessing: some music, and what it is. Never the answer. */
+  hint: string
+  examples: BattleExample[]
+}
+
+export interface BattleRound {
+  id: string
+  title: string
+  question: string
+  a: BattleScore
+  b: BattleScore
+  winner: Side
+  roast: string
+}
+
+export interface Battle extends BattleResult {
+  from: string
+  to: string
+  rounds: BattleRound[]
+  taste_match: number | null
+  awards: Record<Side, { title: string; because: string }>
+  verdict: string
+}
+
+export interface Battles {
+  battles: BattleResult[]
+  records: (Opponent & { won: number; lost: number; drawn: number })[]
+}
