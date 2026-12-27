@@ -37,19 +37,17 @@ const pictures = (round: BattleRound) => [...round.a.examples, ...round.b.exampl
 function Pictures({ examples, big, hidden }: { examples: BattleExample[]; big?: boolean; hidden?: boolean }) {
   const one = examples.length === 1
   return (
-    <div className="relative flex max-w-full justify-center gap-1.5">
-      {hidden && (
-        <span className="absolute inset-0 z-10 flex items-center justify-center text-6xl font-extrabold">?</span>
-      )}
+    <div className="flex max-w-full justify-center gap-1.5">
       {examples.map((e) => (
         <Artwork
           key={`${e.kind}${e.track_id}${e.name}`}
-          name={hidden ? '' : e.name}
+          name={hidden ? '?' : e.name}
           round={e.kind === 'artist'}
           find={exampleFind(e)}
           className={cn(
             'min-w-0 transition-[filter] duration-500',
-            hidden && 'blur-xl',
+            // Enough to need a second look; a fan should still recognise them.
+            hidden && 'blur-xs',
             big ? 'size-32 text-3xl' : one ? 'size-24 text-xl sm:size-32' : 'size-11 text-xs sm:size-20 sm:text-base',
           )}
         />

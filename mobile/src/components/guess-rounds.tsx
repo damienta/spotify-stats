@@ -52,14 +52,13 @@ function Pictures({
       {examples.map((e) => (
         <Artwork
           key={`${e.kind}${e.track_id}${e.name}`}
-          name={hidden ? '' : e.name}
+          name={hidden ? '?' : e.name}
           blur={hidden}
           size={size}
           round={e.kind === 'artist'}
           find={exampleFind(e)}
         />
       ))}
-      {hidden && <Text style={styles.mystery}>?</Text>}
     </View>
   )
 }
@@ -406,7 +405,6 @@ export function GuessRounds({
 
 const styles = StyleSheet.create({
   pictures: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
-  mystery: { position: 'absolute', color: colors.text, fontSize: 64, fontWeight: '800' },
   half: {
     flex: 1,
     minWidth: 0,
