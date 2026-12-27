@@ -16,6 +16,8 @@ const PREVIEW = [
 
 const MESSAGES: Record<string, string> = {
   access_denied: 'Spotify login was cancelled.',
+  not_on_list:
+    "You're not on the guest list yet. Ask Damien to add your Spotify email, then log in again.",
 }
 
 export default function Login() {
