@@ -6,7 +6,7 @@ read [architecture/README.md](architecture/README.md); for why, read
 [architecture/caching.md](architecture/caching.md). Plans for bigger pieces are in
 [plans/](plans/): [plans/friends.md](plans/friends.md) (built) and
 [plans/mobile.md](plans/mobile.md) (built) and [plans/battles.md](plans/battles.md)
-(website live; phone app and more rounds built, waiting to go live).
+(live).
 
 ## What it is
 
@@ -93,6 +93,7 @@ Stage 1, the working app, is live for one user (you, Spotify display name "neima
 | #84 | Phone: import your history in the app, high contrast, pull to refresh on every tab |
 | #85 | Pictures looked up when a row is shown (`POST /me/pictures`, `catalog/found/` merged by the job) |
 | #86, #87 | Battles with friends: the profile file, the game, Average Joe, the API; the website's guessing game; new Privacy and Terms wording |
+| #88 | Battles on the phone; History, special and release-date rounds; faster battles |
 | #4, #15, #55–#60, #69, #70 | Empty test PRs (#69 left open on purpose) |
 
 ## How to run things
@@ -157,9 +158,8 @@ the app sees them. The web app is different: merging to `main` puts it on the si
 ## Next steps
 
 ### Waiting on a go-ahead
-- **More battles (branch `feat/battles-years`)**: the phone app, History rounds, special rounds and
-  the release-date rounds. Apply `infra/live/battles.tfplan`, merge, then rebuild everyone's stats
-  with `{"force": true}`, or History rounds won't come up until someone's next play.
+- **A new look for battles**: Damien picks from designs L1 to L4. The lighter mystery blur is on
+  `feat/battles-look`, not merged; it goes out with the new look.
 
 ### Damien's to-do list
 1. **Try the phone app on your phone**: reload Expo Go, go through all six tabs, the artist,
@@ -178,8 +178,7 @@ the app sees them. The web app is different: merging to `main` puts it on the si
 6. **On the phone**: try Settings → Import (pick the zip), High contrast, and pull to refresh.
 7. **Battles** (live): tell existing friends what battles show them, read the roasts in
    `api/src/stats_api/roasts.py`, play a few and note any round that's boring, wrong or unfair.
-   History rounds need the friend to upload their Spotify history too. For the genre and
-   popularity rounds, create a Last.fm API key ([what's left](plans/battles.md#whats-left-26-december)).
+   History rounds need the friend to upload their Spotify history too.
 8. **Turn off GitHub emails** if you want none: GitHub → Settings → Notifications → Actions,
    untick Email.
 9. **Pick a name** for the app ("Stats" for now; "Rewind" and "Encore" suggested; no "Spotify").
@@ -192,8 +191,8 @@ the app sees them. The web app is different: merging to `main` puts it on the si
     others), and close #69 when you no longer want it.
 
 ### Claude's build list, in order
-1. **Battles**: Damien's edits after playing, then the genre and popularity rounds once there's a
-   Last.fm key.
+1. **Battles**: Damien's edits after playing, then the genre and popularity rounds from
+   MusicBrainz and ListenBrainz (free, no key).
 2. **The phone app in a browser is blank at `/` when logged out** (it stops at `/auth`; `/login`
    works). Check whether a real phone does it too.
 3. **QR code as a pop-up** (optional): bigger and easier to scan in person, on web and phone.
