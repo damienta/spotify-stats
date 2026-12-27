@@ -5,7 +5,7 @@
   {
    "id": "shared_obsession",
    "title": "The Shared Obsession",
-   "question": "You both love this mystery artist. Who loves them more?",
+   "question": "Who loves Mellow Fox more?",
    "a": {
     "shown": "13h",
     "detail": "of Mellow Fox",
@@ -31,14 +31,121 @@
     ]
    },
    "winner": "a",
-   "roast": "Average Joe likes Mellow Fox. Demo listener has 13h of evidence.",
-   "special": "mystery",
+   "roast": "Demo listener loves them like it's a job.",
+   "special": null,
+   "flip": false
+  },
+  {
+   "id": "artist_collector",
+   "title": "The Artist Collector",
+   "question": "More different artists?",
+   "a": {
+    "shown": "30 artists",
+    "detail": "and counting",
+    "hint": "A few of them",
+    "examples": [
+     {
+      "kind": "artist",
+      "name": "Silver Tram",
+      "track_id": null
+     },
+     {
+      "kind": "artist",
+      "name": "Winter Kites",
+      "track_id": null
+     },
+     {
+      "kind": "artist",
+      "name": "Golden Hour Club",
+      "track_id": null
+     }
+    ]
+   },
+   "b": {
+    "shown": "48 artists",
+    "detail": "and counting",
+    "hint": "A few of them",
+    "examples": [
+     {
+      "kind": "artist",
+      "name": "Rihanna",
+      "track_id": null
+     },
+     {
+      "kind": "artist",
+      "name": "Rick Astley",
+      "track_id": null
+     },
+     {
+      "kind": "artist",
+      "name": "Mellow Fox",
+      "track_id": null
+     }
+    ]
+   },
+   "winner": "b",
+   "roast": "Demo listener has a type. Average Joe has everyone.",
+   "special": "blind",
+   "flip": true
+  },
+  {
+   "id": "ultimate_fan",
+   "title": "The Ultimate Fan",
+   "question": "Leans harder on one artist?",
+   "a": {
+    "shown": "12%",
+    "detail": "of all listening is Nova Lane",
+    "hint": "Nova Lane",
+    "examples": [
+     {
+      "kind": "artist",
+      "name": "Nova Lane",
+      "track_id": null
+     }
+    ]
+   },
+   "b": {
+    "shown": "5%",
+    "detail": "of all listening is Drake",
+    "hint": "Drake",
+    "examples": [
+     {
+      "kind": "artist",
+      "name": "Drake",
+      "track_id": null
+     }
+    ]
+   },
+   "winner": "a",
+   "roast": "Demo listener just needs one Nova Lane CD.",
+   "special": null,
+   "flip": false
+  },
+  {
+   "id": "commitment_award",
+   "title": "The Commitment Issues Award",
+   "question": "More one-play songs?",
+   "a": {
+    "shown": "22 songs",
+    "detail": "played exactly once",
+    "hint": "Played once",
+    "examples": []
+   },
+   "b": {
+    "shown": "0 songs",
+    "detail": "played exactly once",
+    "hint": "Played once",
+    "examples": []
+   },
+   "winner": "a",
+   "roast": "Demo listener left them all on read.",
+   "special": null,
    "flip": false
   },
   {
    "id": "stalker",
    "title": "The Stalker",
-   "question": "Who spends longer on the other's favourites?",
+   "question": "More time on the other's favourites?",
    "a": {
     "shown": "97h",
     "detail": "of Average Joe's top 25 artists",
@@ -89,287 +196,9 @@
    "flip": false
   },
   {
-   "id": "marathon",
-   "title": "The Marathon",
-   "question": "Who went longest without a break?",
-   "a": {
-    "shown": "2.3h",
-    "detail": "without a break, on 25 January 2025",
-    "hint": "What was on",
-    "examples": [
-     {
-      "kind": "artist",
-      "name": "Lilac Birds",
-      "track_id": null
-     },
-     {
-      "kind": "artist",
-      "name": "Mellow Fox",
-      "track_id": null
-     },
-     {
-      "kind": "artist",
-      "name": "Arlo Grey",
-      "track_id": null
-     }
-    ]
-   },
-   "b": {
-    "shown": "1.8h",
-    "detail": "without a break, on 13 February 2025",
-    "hint": "What was on",
-    "examples": [
-     {
-      "kind": "artist",
-      "name": "Quiet Birds",
-      "track_id": null
-     },
-     {
-      "kind": "artist",
-      "name": "Midnight Birds",
-      "track_id": null
-     },
-     {
-      "kind": "artist",
-      "name": "Drake",
-      "track_id": null
-     }
-    ]
-   },
-   "winner": "a",
-   "roast": "2.3h without a break. Demo listener, please drink some water.",
-   "special": null,
-   "flip": false
-  },
-  {
-   "id": "ultimate_fan",
-   "title": "The Ultimate Fan",
-   "question": "Whose listening leans hardest on one artist?",
-   "a": {
-    "shown": "12%",
-    "detail": "of all listening is Nova Lane",
-    "hint": "Nova Lane",
-    "examples": [
-     {
-      "kind": "artist",
-      "name": "Nova Lane",
-      "track_id": null
-     }
-    ]
-   },
-   "b": {
-    "shown": "5%",
-    "detail": "of all listening is Drake",
-    "hint": "Drake",
-    "examples": [
-     {
-      "kind": "artist",
-      "name": "Drake",
-      "track_id": null
-     }
-    ]
-   },
-   "winner": "a",
-   "roast": "Demo listener doesn't need a streaming service. Demo listener needs one Nova Lane CD.",
-   "special": null,
-   "flip": false
-  },
-  {
-   "id": "music_addict",
-   "title": "The Music Addict",
-   "question": "Who listens to more music?",
-   "a": {
-    "shown": "179h",
-    "detail": "about 53m a day",
-    "hint": "Most played",
-    "examples": [
-     {
-      "kind": "artist",
-      "name": "Nova Lane",
-      "track_id": null
-     },
-     {
-      "kind": "artist",
-      "name": "The Static",
-      "track_id": null
-     },
-     {
-      "kind": "artist",
-      "name": "Kairo",
-      "track_id": null
-     }
-    ]
-   },
-   "b": {
-    "shown": "232h",
-    "detail": "about 1.2h a day",
-    "hint": "Most played",
-    "examples": [
-     {
-      "kind": "artist",
-      "name": "Drake",
-      "track_id": null
-     },
-     {
-      "kind": "artist",
-      "name": "Oslo Rain",
-      "track_id": null
-     },
-     {
-      "kind": "artist",
-      "name": "Fleetwood Mac",
-      "track_id": null
-     }
-    ]
-   },
-   "winner": "b",
-   "roast": "232h. Average Joe hasn't heard a silence in months.",
-   "special": "blind",
-   "flip": false
-  },
-  {
-   "id": "musical_betrayal",
-   "title": "The Musical Betrayal",
-   "question": "Who spends longer on an artist the other ignores?",
-   "a": {
-    "shown": "9.7h",
-    "detail": "of Velvet Hours. Average Joe: 0m",
-    "hint": "Velvet Hours",
-    "examples": [
-     {
-      "kind": "artist",
-      "name": "Velvet Hours",
-      "track_id": null
-     }
-    ]
-   },
-   "b": {
-    "shown": "11h",
-    "detail": "of Fleetwood Mac. Demo listener: 0m",
-    "hint": "Fleetwood Mac",
-    "examples": [
-     {
-      "kind": "artist",
-      "name": "Fleetwood Mac",
-      "track_id": null
-     }
-    ]
-   },
-   "winner": "b",
-   "roast": "Average Joe gave Fleetwood Mac 11h. Demo listener gave them the cold shoulder.",
-   "special": null,
-   "flip": false
-  },
-  {
-   "id": "morning_person",
-   "title": "The Morning Person",
-   "question": "Who presses play earlier in the day?",
-   "a": {
-    "shown": "13:22",
-    "detail": "usual first play of the day",
-    "hint": "Often first on",
-    "examples": [
-     {
-      "kind": "artist",
-      "name": "Nova Lane",
-      "track_id": null
-     },
-     {
-      "kind": "artist",
-      "name": "The Static",
-      "track_id": null
-     },
-     {
-      "kind": "artist",
-      "name": "Kairo",
-      "track_id": null
-     }
-    ]
-   },
-   "b": {
-    "shown": "08:15",
-    "detail": "usual first play of the day",
-    "hint": "Often first on",
-    "examples": [
-     {
-      "kind": "artist",
-      "name": "Tin Birds",
-      "track_id": null
-     },
-     {
-      "kind": "artist",
-      "name": "Drake",
-      "track_id": null
-     },
-     {
-      "kind": "artist",
-      "name": "Fleetwood Mac",
-      "track_id": null
-     }
-    ]
-   },
-   "winner": "b",
-   "roast": "First song at 08:15. Demo listener was still negotiating with the alarm.",
-   "special": null,
-   "flip": false
-  },
-  {
-   "id": "opposites",
-   "title": "The Opposites",
-   "question": "Who has more artists the other has never played?",
-   "a": {
-    "shown": "9 artists",
-    "detail": "Average Joe has never played",
-    "hint": "New to Average Joe",
-    "examples": [
-     {
-      "kind": "artist",
-      "name": "Velvet Hours",
-      "track_id": null
-     },
-     {
-      "kind": "artist",
-      "name": "Paper Avenue",
-      "track_id": null
-     },
-     {
-      "kind": "artist",
-      "name": "Coral Static",
-      "track_id": null
-     }
-    ]
-   },
-   "b": {
-    "shown": "27 artists",
-    "detail": "Demo listener has never played",
-    "hint": "New to Demo listener",
-    "examples": [
-     {
-      "kind": "artist",
-      "name": "Fleetwood Mac",
-      "track_id": null
-     },
-     {
-      "kind": "artist",
-      "name": "Arctic Monkeys",
-      "track_id": null
-     },
-     {
-      "kind": "artist",
-      "name": "SZA",
-      "track_id": null
-     }
-    ]
-   },
-   "winner": "b",
-   "roast": "Never put Average Joe in charge of the music if Demo listener is in the car.",
-   "special": null,
-   "flip": false
-  },
-  {
    "id": "music_twin",
    "title": "The Music Twin",
-   "question": "Who sticks more to the artists you share?",
+   "question": "More into the artists you share?",
    "a": {
     "shown": "85%",
     "detail": "of listening goes to artists Average Joe plays too",
@@ -415,14 +244,173 @@
     ]
    },
    "winner": "a",
-   "roast": "85% of Demo listener's listening could have come from Average Joe's phone. Get your own personality.",
+   "roast": "Get your own personality, Demo listener.",
+   "special": null,
+   "flip": false
+  },
+  {
+   "id": "marathon",
+   "title": "The Marathon",
+   "question": "Longer without a break?",
+   "a": {
+    "shown": "2.3h",
+    "detail": "without a break, on 25 January 2025",
+    "hint": "What was on",
+    "examples": [
+     {
+      "kind": "artist",
+      "name": "Lilac Birds",
+      "track_id": null
+     },
+     {
+      "kind": "artist",
+      "name": "Mellow Fox",
+      "track_id": null
+     },
+     {
+      "kind": "artist",
+      "name": "Arlo Grey",
+      "track_id": null
+     }
+    ]
+   },
+   "b": {
+    "shown": "1.8h",
+    "detail": "without a break, on 13 February 2025",
+    "hint": "What was on",
+    "examples": [
+     {
+      "kind": "artist",
+      "name": "Quiet Birds",
+      "track_id": null
+     },
+     {
+      "kind": "artist",
+      "name": "Midnight Birds",
+      "track_id": null
+     },
+     {
+      "kind": "artist",
+      "name": "Drake",
+      "track_id": null
+     }
+    ]
+   },
+   "winner": "a",
+   "roast": "Average Joe needed a sit-down just watching.",
+   "special": null,
+   "flip": false
+  },
+  {
+   "id": "opposites",
+   "title": "The Opposites",
+   "question": "More artists the other never played?",
+   "a": {
+    "shown": "9 artists",
+    "detail": "Average Joe has never played",
+    "hint": "New to Average Joe",
+    "examples": [
+     {
+      "kind": "artist",
+      "name": "Velvet Hours",
+      "track_id": null
+     },
+     {
+      "kind": "artist",
+      "name": "Paper Avenue",
+      "track_id": null
+     },
+     {
+      "kind": "artist",
+      "name": "Coral Static",
+      "track_id": null
+     }
+    ]
+   },
+   "b": {
+    "shown": "27 artists",
+    "detail": "Demo listener has never played",
+    "hint": "New to Demo listener",
+    "examples": [
+     {
+      "kind": "artist",
+      "name": "Fleetwood Mac",
+      "track_id": null
+     },
+     {
+      "kind": "artist",
+      "name": "Arctic Monkeys",
+      "track_id": null
+     },
+     {
+      "kind": "artist",
+      "name": "SZA",
+      "track_id": null
+     }
+    ]
+   },
+   "winner": "b",
+   "roast": "Never give Average Joe the aux, says Demo listener.",
+   "special": null,
+   "flip": false
+  },
+  {
+   "id": "morning_person",
+   "title": "The Morning Person",
+   "question": "Earlier first play of the day?",
+   "a": {
+    "shown": "13:22",
+    "detail": "usual first play of the day",
+    "hint": "Often first on",
+    "examples": [
+     {
+      "kind": "artist",
+      "name": "Nova Lane",
+      "track_id": null
+     },
+     {
+      "kind": "artist",
+      "name": "The Static",
+      "track_id": null
+     },
+     {
+      "kind": "artist",
+      "name": "Kairo",
+      "track_id": null
+     }
+    ]
+   },
+   "b": {
+    "shown": "08:15",
+    "detail": "usual first play of the day",
+    "hint": "Often first on",
+    "examples": [
+     {
+      "kind": "artist",
+      "name": "Tin Birds",
+      "track_id": null
+     },
+     {
+      "kind": "artist",
+      "name": "Drake",
+      "track_id": null
+     },
+     {
+      "kind": "artist",
+      "name": "Fleetwood Mac",
+      "track_id": null
+     }
+    ]
+   },
+   "winner": "b",
+   "roast": "Demo listener was still arguing with the alarm.",
    "special": null,
    "flip": false
   },
   {
    "id": "the_roast",
    "title": "The Roast",
-   "question": "Who is this about? “This person thinks shuffle is a crime.”",
+   "question": "Who's this? “This person plays albums in order and will tell you.”",
    "a": {
     "shown": "4%",
     "detail": "of plays follow another from the same album",
@@ -468,121 +456,14 @@
     ]
    },
    "winner": "a",
-   "roast": "It was Demo listener. The numbers don't lie, and they don't apologise either.",
-   "special": null,
-   "flip": false
-  },
-  {
-   "id": "artist_collector",
-   "title": "The Artist Collector",
-   "question": "Who has played more different artists?",
-   "a": {
-    "shown": "30 artists",
-    "detail": "and counting",
-    "hint": "A few of them",
-    "examples": [
-     {
-      "kind": "artist",
-      "name": "Silver Tram",
-      "track_id": null
-     },
-     {
-      "kind": "artist",
-      "name": "Winter Kites",
-      "track_id": null
-     },
-     {
-      "kind": "artist",
-      "name": "Golden Hour Club",
-      "track_id": null
-     }
-    ]
-   },
-   "b": {
-    "shown": "48 artists",
-    "detail": "and counting",
-    "hint": "A few of them",
-    "examples": [
-     {
-      "kind": "artist",
-      "name": "Rihanna",
-      "track_id": null
-     },
-     {
-      "kind": "artist",
-      "name": "Rick Astley",
-      "track_id": null
-     },
-     {
-      "kind": "artist",
-      "name": "Mellow Fox",
-      "track_id": null
-     }
-    ]
-   },
-   "winner": "b",
-   "roast": "Average Joe has met 48 artists. Demo listener knows what Demo listener likes, and it's a short list.",
-   "special": null,
-   "flip": false
-  },
-  {
-   "id": "commitment_award",
-   "title": "The Commitment Issues Award",
-   "question": "Who has more songs they've played only once?",
-   "a": {
-    "shown": "22 songs",
-    "detail": "played exactly once",
-    "hint": "Played once",
-    "examples": []
-   },
-   "b": {
-    "shown": "0 songs",
-    "detail": "played exactly once",
-    "hint": "Played once",
-    "examples": []
-   },
-   "winner": "a",
-   "roast": "22 songs played once and abandoned. Demo listener, they had families.",
-   "special": null,
-   "flip": false
-  },
-  {
-   "id": "dedicated_fan",
-   "title": "The Dedicated Fan",
-   "question": "Who played the other's favourite more days in a row?",
-   "a": {
-    "shown": "4 days in a row",
-    "detail": "of Oslo Rain, Average Joe's no. 2",
-    "hint": "Oslo Rain, Average Joe's no. 2",
-    "examples": [
-     {
-      "kind": "artist",
-      "name": "Oslo Rain",
-      "track_id": null
-     }
-    ]
-   },
-   "b": {
-    "shown": "6 days in a row",
-    "detail": "of The Static, Demo listener's no. 2",
-    "hint": "The Static, Demo listener's no. 2",
-    "examples": [
-     {
-      "kind": "artist",
-      "name": "The Static",
-      "track_id": null
-     }
-    ]
-   },
-   "winner": "b",
-   "roast": "6 days in a row of Demo listener's own artist. Average Joe has better attendance than Demo listener.",
+   "roast": "It was Demo listener. The numbers don't lie.",
    "special": null,
    "flip": false
   },
   {
    "id": "biggest_fan",
    "title": "The Biggest Fan",
-   "question": "Who plays the other's favourite more?",
+   "question": "Bigger fan of the other's artist?",
    "a": {
     "shown": "1.6h",
     "detail": "of North Pier, Average Joe's no. 10",
@@ -608,14 +489,80 @@
     ]
    },
    "winner": "b",
-   "roast": "1.6h of North Pier? Demo listener, at least pretend to be interested.",
+   "roast": "Demo listener, Average Joe has it from here.",
+   "special": null,
+   "flip": false
+  },
+  {
+   "id": "musical_betrayal",
+   "title": "The Musical Betrayal",
+   "question": "More into someone the other ignores?",
+   "a": {
+    "shown": "9.7h",
+    "detail": "of Velvet Hours. Average Joe: 0m",
+    "hint": "Velvet Hours",
+    "examples": [
+     {
+      "kind": "artist",
+      "name": "Velvet Hours",
+      "track_id": null
+     }
+    ]
+   },
+   "b": {
+    "shown": "11h",
+    "detail": "of Fleetwood Mac. Demo listener: 0m",
+    "hint": "Fleetwood Mac",
+    "examples": [
+     {
+      "kind": "artist",
+      "name": "Fleetwood Mac",
+      "track_id": null
+     }
+    ]
+   },
+   "winner": "b",
+   "roast": "Demo listener said \"I'll check them out\". Lies.",
+   "special": null,
+   "flip": false
+  },
+  {
+   "id": "dedicated_fan",
+   "title": "The Dedicated Fan",
+   "question": "Longer streak with the other's artist?",
+   "a": {
+    "shown": "4 days in a row",
+    "detail": "of Oslo Rain, Average Joe's no. 2",
+    "hint": "Oslo Rain, Average Joe's no. 2",
+    "examples": [
+     {
+      "kind": "artist",
+      "name": "Oslo Rain",
+      "track_id": null
+     }
+    ]
+   },
+   "b": {
+    "shown": "6 days in a row",
+    "detail": "of The Static, Demo listener's no. 2",
+    "hint": "The Static, Demo listener's no. 2",
+    "examples": [
+     {
+      "kind": "artist",
+      "name": "The Static",
+      "track_id": null
+     }
+    ]
+   },
+   "winner": "b",
+   "roast": "Average Joe has better attendance than Demo listener.",
    "special": null,
    "flip": false
   },
   {
    "id": "artist_rivalry",
    "title": "The Artist Rivalry",
-   "question": "Who has played Static Bloom more times?",
+   "question": "More plays of this artist?",
    "a": {
     "shown": "21 plays",
     "detail": "of Static Bloom",
@@ -641,7 +588,60 @@
     ]
    },
    "winner": "b",
-   "roast": "153 plays against 21 plays. Demo listener likes Static Bloom the way people like the idea of the gym.",
+   "roast": "Static Bloom knows which one is real.",
+   "special": "mystery",
+   "flip": false
+  },
+  {
+   "id": "music_addict",
+   "title": "The Music Addict",
+   "question": "More hours of music?",
+   "a": {
+    "shown": "179h",
+    "detail": "about 53m a day",
+    "hint": "Most played",
+    "examples": [
+     {
+      "kind": "artist",
+      "name": "Nova Lane",
+      "track_id": null
+     },
+     {
+      "kind": "artist",
+      "name": "The Static",
+      "track_id": null
+     },
+     {
+      "kind": "artist",
+      "name": "Kairo",
+      "track_id": null
+     }
+    ]
+   },
+   "b": {
+    "shown": "232h",
+    "detail": "about 1.2h a day",
+    "hint": "Most played",
+    "examples": [
+     {
+      "kind": "artist",
+      "name": "Drake",
+      "track_id": null
+     },
+     {
+      "kind": "artist",
+      "name": "Oslo Rain",
+      "track_id": null
+     },
+     {
+      "kind": "artist",
+      "name": "Fleetwood Mac",
+      "track_id": null
+     }
+    ]
+   },
+   "winner": "b",
+   "roast": "Average Joe hasn't heard silence in months.",
    "special": null,
    "flip": false
   }
@@ -657,5 +657,5 @@
    "because": "1.2h a day"
   }
  },
- "verdict": "Average Joe has soundtracked every waking moment, and some of the others. Demo listener has five songs and will be taking no further questions."
+ "verdict": "Average Joe works a DJ's hours without the bookings. Demo listener needs a sixth song. Any song."
 }

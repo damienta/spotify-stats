@@ -8,6 +8,9 @@
   --color-accent: #1db954;
   --color-accent-bright: #1ed760;
   --color-muted: #b3b3b3;
+  /* The two sides of a battle. */
+  --color-you: #0f3d22;
+  --color-them: #4f2214;
   --color-faint: #6a6a6a;
   --font-sans: "Figtree Variable", ui-sans-serif, system-ui, sans-serif;
 }

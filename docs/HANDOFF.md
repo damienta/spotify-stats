@@ -158,8 +158,8 @@ the app sees them. The web app is different: merging to `main` puts it on the si
 ## Next steps
 
 ### Waiting on a go-ahead
-- **A new look for battles**: Damien picks from designs L1 to L4. The lighter mystery blur is on
-  `feat/battles-look`, not merged; it goes out with the new look.
+- **The new look for battles** (L1, split screen; shorter questions and roasts; lighter mystery
+  blur) is built on `feat/battles-look`. Apply first (the API holds the words), then merge.
 
 ### Damien's to-do list
 1. **Try the phone app on your phone**: reload Expo Go, go through all six tabs, the artist,

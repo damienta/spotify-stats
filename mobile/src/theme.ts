@@ -17,6 +17,10 @@ export const colors = {
   muted: high ? '#e6e6e6' : '#b3b3b3',
   faint: high ? '#bdbdbd' : '#6a6a6a',
   orange: '#fdba74',
+  // The two sides of a battle, and the small text on them.
+  you: '#0f3d22',
+  them: '#4f2214',
+  onSide: 'rgba(255,255,255,0.8)',
   danger: high ? '#fca5a5' : '#f87171',
 } as const
 

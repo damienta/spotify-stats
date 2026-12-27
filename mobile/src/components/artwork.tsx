@@ -4,7 +4,7 @@ import { StyleSheet, Text, View } from 'react-native'
 import { type Find, usePicture } from '@/lib/pictures'
 import { colors, radius } from '@/theme'
 
-const initials = (name: string) =>
+export const initials = (name: string) =>
   name
     .split(/\s+/)
     .slice(0, 2)

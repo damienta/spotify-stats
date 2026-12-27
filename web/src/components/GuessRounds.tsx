@@ -1,6 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { motion } from 'framer-motion'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { X } from 'lucide-react'
+import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react'
 
 import { keepGuesses, savedGuesses } from '@/lib/guesses'
 import { findFor, preloadPicture } from '@/lib/pictures'
@@ -31,13 +32,41 @@ const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 const popIn = { initial: { scale: 0.4, opacity: 0 }, animate: { scale: 1, opacity: 1 } }
 const popSpring = { type: 'spring', stiffness: 420, damping: 16 } as const
 
+// The battle's layout: two halves with a strip between them, stacked on phones and side by side
+// on wider screens. The ending (screens/Battle.tsx) uses it too.
+export const halfStyle =
+  'flex min-w-0 flex-1 basis-0 flex-col items-center justify-center gap-2 p-3 text-center transition-[flex-grow] duration-500 motion-reduce:transition-none [.reduce-motion_&]:transition-none focus-visible:-outline-offset-4'
+export const stripStyle =
+  'flex shrink-0 flex-col items-center justify-center gap-3 bg-bg p-4 text-center md:w-80'
+/** The other person's initials, in their half's colour rather than the app's green. */
+export const rivalStyle = 'bg-orange-400/20 text-orange-200 ring-orange-400/30'
+
+/** Whose half it is. Long names shrink rather than being cut off. */
+export function Name({
+  who,
+  label,
+  yours,
+  className,
+}: {
+  who: Players['me']
+  label: string
+  yours: boolean
+  className?: string
+}) {
+  return (
+    <span className={cn('flex max-w-full items-center gap-2', className)}>
+      <Fighter who={who} className={cn('size-9 shrink-0 text-xs', !yours && rivalStyle)} />
+      <span className={cn('min-w-0 font-bold break-words', label.length > 16 ? 'text-sm' : 'text-lg')}>{label}</span>
+    </span>
+  )
+}
+
 const exampleFind = (e: BattleExample) => findFor(e.kind, e, e.name)
 const pictures = (round: BattleRound) => [...round.a.examples, ...round.b.examples].map(exampleFind)
 
-function Pictures({ examples, big, hidden }: { examples: BattleExample[]; big?: boolean; hidden?: boolean }) {
-  const one = examples.length === 1
+function Pictures({ examples, hidden }: { examples: BattleExample[]; hidden?: boolean }) {
   return (
-    <div className="flex max-w-full justify-center gap-1.5">
+    <span className="flex justify-center gap-2">
       {examples.map((e) => (
         <Artwork
           key={`${e.kind}${e.track_id}${e.name}`}
@@ -45,21 +74,24 @@ function Pictures({ examples, big, hidden }: { examples: BattleExample[]; big?: 
           round={e.kind === 'artist'}
           find={exampleFind(e)}
           className={cn(
-            'min-w-0 transition-[filter] duration-500',
+            'shrink-0 transition-[filter] duration-500',
             // Enough to need a second look; a fan should still recognise them.
             hidden && 'blur-xs',
-            big ? 'size-32 text-3xl' : one ? 'size-24 text-xl sm:size-32' : 'size-11 text-xs sm:size-20 sm:text-base',
+            examples.length === 1
+              ? 'size-[min(6rem,14svh)] text-2xl md:size-40'
+              : 'size-[min(5rem,12svh)] text-lg md:size-24',
           )}
         />
       ))}
-    </div>
+    </span>
   )
 }
 
-/** One side of the face-off: a button until you've guessed, then their real number. */
+/** Half the screen: a button until you've guessed, then their real number. */
 function Half({
   who,
   label,
+  yours,
   score,
   shared,
   blind,
@@ -68,60 +100,59 @@ function Half({
 }: {
   who: Players['me']
   label: string
+  yours: boolean
   score: BattleScore
-  /** Both sides are about the same thing, which is shown once above them. */
+  /** Both sides are about the same thing, which is shown once between them. */
   shared: boolean
   /** Not guessed yet, and only the number is shown: whose is it? */
   blind: boolean
-  /** After guessing: whether this was the one to pick, and whether you picked it. */
+  /** After guessing: whether this side won, and whether you picked it. */
   answer: { won: boolean; picked: boolean } | null
   onGuess: () => void
 }) {
+  const { examples } = score
   return (
     <button
       type="button"
       onClick={onGuess}
       disabled={!!answer}
       className={cn(
-        'glass flex min-w-0 flex-col items-center gap-2 rounded-2xl p-3 text-center transition-[scale,background-color] sm:p-5',
-        !answer && 'cursor-pointer ring-1 ring-white/15 hover:bg-white/10 focus-visible:ring-2 focus-visible:ring-accent active:scale-95',
-        answer?.won && 'bg-accent/10 ring-2 ring-accent',
-        answer?.picked && !answer.won && 'ring-2 ring-red-400',
+        halfStyle,
+        blind ? 'bg-surface-2' : yours ? 'bg-you' : 'bg-them',
+        !answer && 'cursor-pointer hover:brightness-125 active:brightness-150',
+        answer?.won && 'grow-2',
       )}
     >
-      <span className="flex h-8 max-w-full items-center gap-2">
-        {!blind && <Fighter who={who} className="size-8 text-[10px]" />}
-        <span className="truncate font-bold">{blind ? 'Yours?' : label}</span>
-      </span>
-      {!shared && !blind && score.examples.length > 0 && <Pictures examples={score.examples} />}
-      {!shared && !blind && (
-        <span className="max-w-full text-xs break-words">
-          {/* One example is already named by its hint. */}
-          {score.examples.length > 1 && (
-            <span className="block font-semibold">{score.examples.map((e) => e.name).join(', ')}</span>
+      {blind ? (
+        <>
+          <span className="text-5xl font-extrabold text-balance break-words tabular md:text-6xl">{score.shown}</span>
+          <span>Yours?</span>
+        </>
+      ) : (
+        // Narrower on phones, so a long name in the top half stays clear of the X.
+        <Name who={who} label={label} yours={yours} className="max-w-[calc(100%-6rem)] md:max-w-full" />
+      )}
+      {answer && (
+        <motion.span
+          {...popIn}
+          transition={popSpring}
+          className={cn(
+            'max-w-full font-extrabold text-balance break-words tabular',
+            answer.won ? 'text-5xl md:text-7xl' : 'text-2xl md:text-4xl',
           )}
-          <span className="text-muted">{score.hint}</span>
+        >
+          {score.shown}
+        </motion.span>
+      )}
+      {!answer && !blind && !shared && examples.length > 0 && <Pictures examples={examples} />}
+      {/* The loser's half is too small for more than the number. */}
+      {!blind && !shared && examples.length > 0 && (!answer || (answer.won && examples.length === 1)) && (
+        <span className="line-clamp-2 max-w-full text-sm break-words text-white/80">
+          {examples.map((e) => e.name).join(', ')}
         </span>
       )}
-      {answer ? (
-        <>
-          <motion.span
-            {...popIn}
-            transition={popSpring}
-            className={cn('mt-auto text-3xl font-extrabold break-words tabular sm:text-4xl', answer.won && 'text-accent')}
-          >
-            {score.shown}
-          </motion.span>
-          <span className="max-w-full text-xs break-words text-muted">{score.detail}</span>
-          {/* Takes up its line on both sides, so the two numbers stay level. */}
-          <span className={cn('text-xs font-semibold', !answer.picked && 'invisible')}>Your guess</span>
-        </>
-      ) : blind ? (
-        <span className="my-auto text-3xl font-extrabold break-words tabular sm:text-4xl">{score.shown}</span>
-      ) : (
-        <span aria-hidden="true" className="mt-auto text-4xl font-extrabold text-white/30">
-          ?
-        </span>
+      {answer?.picked && (
+        <span className="rounded-full bg-black/30 px-3 py-0.5 text-xs font-semibold">Your guess</span>
       )}
     </button>
   )
@@ -146,7 +177,7 @@ function Clock({ onEnd }: { onEnd: () => void }) {
   }, [])
   const urgent = left < 3000
   return (
-    <div role="timer" className="flex items-center gap-3">
+    <div role="timer" className="flex w-full items-center gap-3">
       <div className="h-2.5 flex-1 overflow-hidden rounded-full bg-white/10">
         <div
           className={cn('h-full rounded-full transition-[width] duration-100 ease-linear', urgent ? 'bg-orange-400' : 'bg-accent')}
@@ -160,30 +191,24 @@ function Clock({ onEnd }: { onEnd: () => void }) {
   )
 }
 
-/** The rules, and Start. Its own screen so the first round's clock can't surprise anyone. */
+/** Who's playing, and Start. Its own screen so the first round's clock can't surprise anyone. */
 function Intro({ battle, players, onStart }: { battle: Battle; players: Players; onStart: () => void }) {
   const { battleTimer } = useSettings()
   const { me, opponent } = players
   return (
-    <div className="mx-auto flex max-w-md flex-col items-center gap-6 pt-20 text-center md:pt-6">
-      <div className="flex items-center gap-4">
-        <Fighter who={me} className="size-16 text-lg" />
-        <span className="text-2xl font-extrabold text-muted">v</span>
-        <Fighter who={opponent} className="size-16 text-lg" />
+    <>
+      <div className={cn(halfStyle, 'bg-you')}>
+        <Fighter who={me} className="size-20 text-2xl" />
+        <span className="text-2xl font-extrabold">You</span>
       </div>
-      <div className="space-y-2">
-        <h1 className="text-3xl font-extrabold tracking-tight">You v {opponent.display_name}</h1>
-        <p className="text-muted">
-          {battle.length} rounds about your real listening{opponent.is_bot ? ' and his made-up listening' : ''}.
-          Tap who you think wins each one.{' '}
+      <div className={stripStyle}>
+        <h1 className="text-lg font-bold">
           {battle.target !== null
-            ? `One round is worth double. Get ${battle.target} of ${battle.points} points to beat him.`
-            : `One round is worth double. ${opponent.display_name} gets the same ones, and most points wins.`}
-        </p>
-      </div>
-      <div className="w-full space-y-2">
-        <p className="text-sm text-muted">Time to guess</p>
+            ? `${battle.target} of ${battle.points} points to win`
+            : `${battle.length} rounds, most points wins`}
+        </h1>
         <Segmented<'on' | 'off'>
+          className="w-full"
           value={battleTimer ? 'on' : 'off'}
           onChange={(v) => updateSettings({ battleTimer: v === 'on' })}
           options={[
@@ -191,16 +216,55 @@ function Intro({ battle, players, onStart }: { battle: Battle; players: Players;
             { value: 'off', label: 'No timer' },
           ]}
         />
+        <Button size="lg" className="w-full" onClick={onStart}>
+          Start
+        </Button>
       </div>
-      <Button size="lg" className="w-full" onClick={onStart}>
-        Start
+      <div className={cn(halfStyle, 'bg-them')}>
+        <Fighter who={opponent} className={cn('size-20 text-2xl', rivalStyle)} />
+        <span className="max-w-full text-2xl font-extrabold break-words">{opponent.display_name}</span>
+        {opponent.is_bot && <span className="text-sm text-white/80">Bot, made-up music</span>}
+      </div>
+    </>
+  )
+}
+
+/**
+ * The whole screen while you play, menu bar included. A real dialog, so the page underneath can't
+ * be reached by keyboard or screen reader; Escape leaves, like the X.
+ */
+function Stage({ label, onLeave, children }: { label: string; onLeave: () => void; children: ReactNode }) {
+  const dialog = useRef<HTMLDialogElement>(null)
+  useEffect(() => {
+    if (!dialog.current?.open) dialog.current?.showModal()
+  }, [])
+  return (
+    <dialog
+      ref={dialog}
+      aria-label={label}
+      onCancel={(e) => {
+        e.preventDefault()
+        onLeave()
+      }}
+      className="fixed inset-0 m-0 flex h-dvh max-h-none w-screen max-w-none flex-col overflow-x-hidden overflow-y-auto bg-bg text-white md:flex-row"
+    >
+      {children}
+      <Button
+        variant="glass"
+        size="icon"
+        onClick={onLeave}
+        aria-label="Leave battle"
+        title="Leave battle"
+        className="absolute top-[max(0.75rem,env(safe-area-inset-top))] left-3 size-11 bg-black/30"
+      >
+        <X className="size-5" />
       </Button>
-    </div>
+    </dialog>
   )
 }
 
 /** The guessing game: each round pops up, you pick a side against the clock, then the answer. */
-export function GuessRounds({ battle, players }: { battle: Battle; players: Players }) {
+export function GuessRounds({ battle, players, onLeave }: { battle: Battle; players: Players; onLeave: () => void }) {
   const { you, them, me, opponent } = players
   const { rounds } = battle
   const client = useQueryClient()
@@ -246,20 +310,33 @@ export function GuessRounds({ battle, players }: { battle: Battle; players: Play
     [save, battle.id],
   )
 
+  const stage = (children: ReactNode) => (
+    <Stage label={`You v ${opponent.display_name}`} onLeave={onLeave}>
+      {children}
+    </Stage>
+  )
+  const failed = save.isError && (
+    <p role="alert" className="text-sm text-red-400">
+      That didn't save. Try again.
+    </p>
+  )
+
   // Came back after the last round, before it was saved.
   if (index >= rounds.length) {
-    return (
-      <div className="mx-auto max-w-md space-y-4 pt-20 text-center">
+    return stage(
+      <div className="m-auto w-full max-w-md space-y-4 p-4 text-center">
         <p className="font-bold">That's every round played.</p>
         <Button size="lg" className="w-full" disabled={save.isPending} onClick={() => void finish(guesses)}>
           {save.isPending ? 'Saving…' : 'See the result'}
         </Button>
-        {save.isError && <p role="alert" className="text-sm text-red-400">That didn't save. Try again.</p>}
-      </div>
+        {failed}
+      </div>,
     )
   }
 
-  if (phase === 'start') return <Intro battle={battle} players={players} onStart={() => setPhase('intro')} />
+  if (phase === 'start') {
+    return stage(<Intro battle={battle} players={players} onStart={() => setPhase('intro')} />)
+  }
 
   const round = rounds[index]
   const points = pointsFor(rounds, guesses)
@@ -270,8 +347,8 @@ export function GuessRounds({ battle, players }: { battle: Battle; players: Play
   ))
 
   if (phase === 'intro') {
-    return (
-      <div className="flex min-h-[60vh] flex-col items-center justify-center gap-2 text-center" aria-live="polite">
+    return stage(
+      <div className="m-auto flex flex-col items-center gap-2 p-4 text-center" aria-live="polite">
         <motion.p key={index} {...popIn} transition={popSpring} className="text-6xl font-extrabold tracking-tight text-accent sm:text-7xl">
           Round {index + 1}
         </motion.p>
@@ -283,7 +360,7 @@ export function GuessRounds({ battle, players }: { battle: Battle; players: Play
             {badges}
           </motion.div>
         )}
-      </div>
+      </div>,
     )
   }
 
@@ -303,88 +380,85 @@ export function GuessRounds({ battle, players }: { battle: Battle; players: Play
     one.length === 1 && two.length === 1 && same(one[0].name, two[0].name) && same(round.a.hint, round.b.hint)
   // Blind: you tap the number you think is yours, and the two come in the battle's own order.
   const blind = round.special === 'blind'
-  const target = blind ? you : round.winner
   const tapped = blind && picked ? blindTapped(round, you, picked) : picked
   const sides: Side[] = blind ? (round.flip ? ['b', 'a'] : ['a', 'b']) : [you, them]
   const last = index === rounds.length - 1
 
-  return (
-    <div className="mx-auto max-w-2xl space-y-4 pt-12 md:pt-0">
-      <div className="flex items-center justify-between gap-3">
-        <p className="min-w-0 truncate text-sm font-semibold text-muted">
-          Round {index + 1} of {rounds.length} · {round.title}
-        </p>
-        <motion.p
-          // A new key each time the score goes up, so it pops.
-          key={points}
-          initial={points ? { scale: 1.8 } : false}
-          animate={{ scale: 1 }}
-          transition={popSpring}
-          className="shrink-0 rounded-full bg-accent/15 px-4 py-1 text-lg font-extrabold text-accent tabular"
-        >
-          {pointsShown(points)}
-        </motion.p>
-      </div>
-      {answered || !battleTimer ? <div className="h-6" /> : <Clock key={index} onEnd={() => guess(null)} />}
-      {badges.length > 0 && <div className="flex justify-center gap-2">{badges}</div>}
-      <h1 className="text-center text-2xl font-extrabold tracking-tight text-balance sm:text-3xl">{round.question}</h1>
-      {shared && <Pictures examples={one} big hidden={round.special === 'mystery' && !answered} />}
-      <motion.div
-        className="grid grid-cols-2 gap-3"
-        animate={answered && !correct ? { x: [0, -8, 8, -5, 0] } : { x: 0 }}
-        transition={{ duration: 0.35 }}
-      >
-        {sides.map((side) => (
-          <Half
-            key={side}
-            who={side === you ? me : opponent}
-            label={side === you ? 'You' : opponent.display_name}
-            score={round[side]}
-            shared={shared}
-            blind={blind && !answered}
-            answer={answered ? { won: target === side, picked: tapped === side } : null}
-            onGuess={() => guess(blind ? blindGuess(round, you, side) : side)}
-          />
-        ))}
-      </motion.div>
-      <div aria-live="polite" className="min-h-24 space-y-1 text-center">
+  const half = (side: Side) => (
+    <Half
+      key={side}
+      who={side === you ? me : opponent}
+      label={side === you ? 'You' : opponent.display_name}
+      yours={side === you}
+      score={round[side]}
+      shared={shared}
+      blind={blind && !answered}
+      answer={answered ? { won: round.winner === side, picked: tapped === side } : null}
+      onGuess={() => guess(blind ? blindGuess(round, you, side) : side)}
+    />
+  )
+
+  return stage(
+    <>
+      {half(sides[0])}
+      <div className={stripStyle}>
+        <div className="flex w-full flex-wrap items-center justify-between gap-2">
+          <span className="text-sm font-semibold text-muted tabular">
+            <span className="sr-only">Round </span>
+            {index + 1} of {rounds.length}
+          </span>
+          {badges}
+          <motion.span
+            // A new key each time the score goes up, so it pops.
+            key={points}
+            initial={points ? { scale: 1.8 } : false}
+            animate={{ scale: 1 }}
+            transition={popSpring}
+            className="font-extrabold text-accent tabular"
+          >
+            {pointsShown(points)}
+          </motion.span>
+        </div>
+        {shared && <Pictures examples={one} hidden={round.special === 'mystery' && !answered} />}
         {answered ? (
           <>
-            <motion.p
-              {...popIn}
-              transition={popSpring}
-              className={cn('text-3xl font-extrabold', correct ? 'text-accent' : 'text-orange-300')}
+            <div aria-live="polite" className="space-y-1">
+              <motion.p
+                {...popIn}
+                transition={popSpring}
+                className={cn('text-2xl font-extrabold', correct ? 'text-accent' : 'text-orange-300')}
+              >
+                {correct ? `Right! +${round.points ?? 1}` : picked ? 'Wrong' : "Time's up"}
+              </motion.p>
+              <p className="sr-only">{round.winner === you ? 'You' : opponent.display_name} won the round.</p>
+              <p className="text-balance break-words">{round.roast}</p>
+            </div>
+            <Button
+              ref={next}
+              size="lg"
+              className="w-full"
+              disabled={save.isPending}
+              onClick={() => {
+                if (last) return void finish(guesses)
+                setIndex(index + 1)
+                setPhase('intro')
+              }}
             >
-              {correct ? `Right! +${round.points ?? 1}` : picked ? 'Wrong' : "Time's up"}
-            </motion.p>
-            <p className="sr-only">{round.winner === you ? 'You' : opponent.display_name} won the round.</p>
-            <p className="mx-auto max-w-prose text-muted">“{round.roast}”</p>
+              {save.isPending ? 'Saving…' : last ? 'See the result' : 'Next'}
+            </Button>
+            {failed}
           </>
         ) : (
-          <p className="text-sm text-muted">{blind ? 'Tap the number you think is yours' : 'Tap who you think it is'}</p>
+          <>
+            <h1 className="max-w-full text-xl font-extrabold tracking-tight text-balance break-words md:text-2xl">
+              {round.question}
+            </h1>
+            {blind && <p className="text-sm text-muted">Tap your number</p>}
+            {battleTimer && <Clock key={index} onEnd={() => guess(null)} />}
+          </>
         )}
       </div>
-      {answered && (
-        <Button
-          ref={next}
-          size="lg"
-          className="w-full"
-          disabled={save.isPending}
-          onClick={() => {
-            if (last) return void finish(guesses)
-            setIndex(index + 1)
-            setPhase('intro')
-            window.scrollTo({ top: 0 })
-          }}
-        >
-          {save.isPending ? 'Saving…' : last ? 'See the result' : 'Next round'}
-        </Button>
-      )}
-      {save.isError && (
-        <p role="alert" className="text-center text-sm text-red-400">
-          That didn't save. Try again.
-        </p>
-      )}
-    </div>
+      {half(sides[1])}
+    </>,
   )
 }
