@@ -110,7 +110,9 @@ export function Login({ error }: { error: string | null }) {
           </div>
           {error && (
             <p role="alert" className="text-sm text-red-400">
-              Login didn't finish ({error}). Try again.
+              {error === 'not_on_list'
+                ? "You're not on the guest list yet. Ask Damien to add your Spotify email, then log in again."
+                : `Login didn't finish (${error}). Try again.`}
             </p>
           )}
         </div>

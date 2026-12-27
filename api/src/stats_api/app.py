@@ -258,7 +258,14 @@ def callback(
         return _back_to_app(redirect, error=error or "no code")
 
     tokens = exchange_code(http, settings.spotify, code)
-    me = SpotifyClient(http, settings.spotify, tokens).me()
+    try:
+        me = SpotifyClient(http, settings.spotify, tokens).me()
+    except SpotifyError as e:
+        # Until Spotify approves the app, only people added in its dashboard can use it.
+        # Spotify's other 403s are real failures.
+        if e.status == 403 and "not registered" in str(e):
+            return _back_to_app(redirect, error="not_on_list")
+        raise
     user = users.get(me["id"])
     if user is None:
         user = new_user(me["id"], me.get("display_name") or me["id"], tokens)

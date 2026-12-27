@@ -21,7 +21,7 @@ from stats_api.app import (
 )
 from stats_api.friends import FriendsTable
 from stats_api.sessions import sign
-from stats_ingest.spotify import SpotifyConfig, Tokens
+from stats_ingest.spotify import SpotifyConfig, SpotifyError, Tokens
 from stats_ingest.storage import (
     UsersTable,
     album_stat_name,
@@ -172,6 +172,23 @@ def test_denied_login_goes_back_to_the_app_with_the_error(client):
     response = client.get("/auth/callback", params={"error": "access_denied", "state": state})
 
     assert response.headers["location"] == f"{APP_REDIRECT}?error=access_denied"
+
+
+def test_someone_not_added_in_spotifys_dashboard_is_told_so(client, monkeypatch):
+    state = sign(SETTINGS.session_secret, {"redirect": APP_REDIRECT}, "state", ttl_s=60)
+    login = {"code": "c", "state": state}
+    refused = "The user is not registered for this application. Please check your settings."
+    monkeypatch.setitem(PLAYER, "/v1/me", httpx.Response(403, text=refused))
+
+    response = client.get("/auth/callback", params=login)
+
+    assert response.headers["location"] == f"{APP_REDIRECT}?error=not_on_list"
+    assert UsersTable(boto3.resource("dynamodb").Table("users")).get("u1") is None
+
+    # Any other refusal is a real failure, not blamed on the list.
+    monkeypatch.setitem(PLAYER, "/v1/me", httpx.Response(403, text="Premium required"))
+    with pytest.raises(SpotifyError):
+        client.get("/auth/callback", params=login)
 
 
 def test_stats_need_a_valid_token(client):

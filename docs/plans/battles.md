@@ -1,7 +1,7 @@
 # Plan: Spotify Battles
 
 **Status, 27 December 2026: steps 1 to 4 and the release-date half of step 5 are live. The new look
-is built and waiting to go live: see [The split screen](#the-split-screen-l1). The genre and
+is live too: see [The split screen](#the-split-screen-l1). The genre and
 popularity half of step 5 is not built: see [What's left](#whats-left-26-december).** This
 replaces the earlier "most minutes in 7 days" idea.
 

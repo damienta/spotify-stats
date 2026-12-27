@@ -158,15 +158,16 @@ the app sees them. The web app is different: merging to `main` puts it on the si
 ## Next steps
 
 ### Waiting on a go-ahead
-- **The new look for battles** (L1, split screen; shorter questions and roasts; lighter mystery
-  blur) is built on `feat/battles-look`. Apply first (the API holds the words), then merge.
+- **A clear login message for people not on Spotify's list** (`fix/login-not-on-list`): they got
+  "Internal Server Error". Apply, then merge.
 
 ### Damien's to-do list
 1. **Try the phone app on your phone**: reload Expo Go, go through all six tabs, the artist,
    album and song pages, and pull to refresh.
 2. **Friend codes for real**: Show QR code; Scan another screen's code (allow the camera the
    first time); have a friend send you a request and accept it; get a new code in Settings.
-3. **Add a second real account** (a friend, under Users Management in the Spotify dashboard;
+3. **Add a second real account** (a friend, under Users Management in the Spotify dashboard,
+   with their Spotify email, before they first log in;
    up to 25 in development mode) so friends, the leaderboard and taste match are tested with two
    real people.
 4. **Request your Spotify history**: spotify.com/account/privacy → "Extended streaming
