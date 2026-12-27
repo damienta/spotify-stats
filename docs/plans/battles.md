@@ -1,8 +1,8 @@
 # Plan: Spotify Battles
 
-**Status, 26 December 2026: steps 1 and 2 (the website) are live. Steps 3 (phone) and 4 (History
-and special rounds) and the release-date half of step 5 are built, waiting on an apply and a merge.
-The Last.fm half of step 5 is not built: see [What's left](#whats-left-26-december).** This
+**Status, 27 December 2026: steps 1 to 4 and the release-date half of step 5 are live. The new look
+is built and waiting to go live: see [The split screen](#the-split-screen-l1). The genre and
+popularity half of step 5 is not built: see [What's left](#whats-left-26-december).** This
 replaces the earlier "most minutes in 7 days" idea.
 
 **How to edit this:** write in the "Your change" column in [Your decisions](#1-your-decisions),
@@ -34,6 +34,23 @@ battle picks different rounds.
 ```
 
 (Made-up names and numbers.)
+
+## The split screen (L1)
+
+Damien found the first screens too wordy and picked L1 of four designs. It replaces R1 and E1,
+which the rest of this plan describes.
+
+- **While you play** the menu bar is hidden and the screen is two halves: you (green) and them
+  (orange), stacked on phones, side by side on computers. A strip between them holds the question,
+  the clock and the points. The X leaves; your guesses are kept.
+- **Guessing:** each half shows that person's music, and you tap a half. A shared artist sits in
+  the strip instead. In a blind round both halves are grey.
+- **The answer:** the winner's half grows, with both numbers and one short roast.
+- **The ending:** points and an award in each half, Rematch between them. Average Joe's half shows
+  the points you needed. Whose listening won, taste match, the verdict and every round are behind
+  "See all rounds".
+- **The words:** every question was rewritten to a few words and every roast to one short line.
+  Battles started before this keep their old, longer ones.
 
 ## How we stop rounds being obvious or the same
 
@@ -228,10 +245,12 @@ Your guesses get their own score ("You guessed 3 of 4"). They don't change who w
 | The NPC (as a round), The Underground Expert, The Gatekeeper | How popular each artist is |
 | The Deep Cut | An artist's most popular songs |
 
-Last.fm has all three. It needs a free API key that only Damien can create, stored like the
-Ticketmaster one. Its documentation refuses automated reading, so its terms (storing answers,
-crediting it) have to be checked by a person first. MusicBrainz is open and needs no key, but has
-genres only as far as Claude knows. The Music Tourist and the mood awards (Heartbreak Specialist
+Last.fm is out (Damien, 27 December: it wants a paid plan). Two free, open sources cover all three
+and need no key: **MusicBrainz** for genres, and **ListenBrainz** for listener counts and an artist's
+top songs. Tried on a few famous artists and both work, though MusicBrainz is sometimes too busy to
+answer. Each allows one request a second. MusicBrainz genres are for non-commercial use, with a
+credit, so they'd need a licence or to come out if the app ever earns money (paid Gigs links count).
+The Music Tourist and the mood awards (Heartbreak Specialist
 and the others) are dropped: the data for them would be guesswork.
 
 ## 1. Your decisions
@@ -342,7 +361,7 @@ battle's rounds show.
       changes with step 2, not here.
 - [x] **Step 4, History rounds and special rounds** (Double Points, Blind Battle and the others).
 - [x] **Step 5a, how old your music is.** Release dates, from Spotify.
-- [ ] **Step 5b, genres and popularity.** From Last.fm, once there's a key.
+- [ ] **Step 5b, genres and popularity.** From MusicBrainz and ListenBrainz.
 
 ## 4. How it works underneath
 

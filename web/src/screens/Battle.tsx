@@ -1,9 +1,9 @@
 import { motion } from 'framer-motion'
 import { ChevronDown, RotateCcw } from 'lucide-react'
+import type { ReactNode } from 'react'
 
 import { BattleError } from '@/components/BattleError'
-import { Fighter } from '@/components/Fighter'
-import { GuessRounds, type Players } from '@/components/GuessRounds'
+import { GuessRounds, halfStyle, Name, type Players, stripStyle } from '@/components/GuessRounds'
 import { Problem, Skeleton } from '@/components/States'
 import { Button } from '@/components/ui/button'
 import { ApiError } from '@/lib/api'
@@ -22,36 +22,57 @@ function RoundRow({ round, players }: { round: BattleRound; players: Players }) 
   const side = (label: string, s: BattleScore) => `${label}: ${s.shown}${s.detail ? ` ${s.detail}` : ''}`
   return (
     <li className="space-y-1 border-t border-white/10 py-3 first:border-0">
-      <div className="flex justify-between gap-3">
+      <div className="flex flex-wrap justify-between gap-x-3">
         <span className="font-semibold">{round.title}</span>
-        <span className={cn('shrink-0 font-semibold', youWon ? 'text-accent' : 'text-muted')}>
+        <span className={cn('min-w-0 font-semibold break-words', youWon ? 'text-accent' : 'text-muted')}>
           {youWon ? 'You' : opponent.display_name}
         </span>
       </div>
       <p className="text-sm text-muted">{side('You', round[you])}</p>
       <p className="text-sm text-muted">{side(opponent.display_name, round[them])}</p>
-      <p className="text-sm">“{round.roast}”</p>
+      <p className="text-sm">{round.roast}</p>
     </li>
   )
 }
 
-/** Who won, going by guesses, in a big line and a small one. */
-function headline(battle: BattleData, them: string): [string, string] {
-  const { outcome, target, you_guessed: mine, they_guessed: theirs } = battle
-  if (target !== null) {
-    return [outcome === 'won' ? `You beat ${them}` : `${them} wins`, `You needed ${target}`]
-  }
-  if (outcome === 'waiting') return [`Waiting for ${them}`, "they haven't played yet"]
-  const small = `${them} got ${theirs}`
-  if (outcome === 'drawn') return ['A draw', `${small} too`]
-  return [(mine ?? 0) > (theirs ?? 0) ? 'You win' : `${them} wins`, small]
+const Points = ({ n, label }: { n: number | null; label: string }) => (
+  <p>
+    <motion.span
+      initial={{ scale: 0.4 }}
+      animate={{ scale: 1 }}
+      transition={{ type: 'spring', stiffness: 420, damping: 16 }}
+      className="block text-6xl font-extrabold tabular md:text-7xl"
+    >
+      {n}
+    </motion.span>
+    <span className="text-sm text-white/80">{label}</span>
+  </p>
+)
+
+const Award = ({ title }: { title: string }) => <p className="text-lg font-bold text-balance">{title}</p>
+
+const Fact = ({ name, children }: { name: string; children: ReactNode }) => (
+  <div>
+    <dt className="text-muted">{name}</dt>
+    <dd className="font-semibold break-words">{children}</dd>
+  </div>
+)
+
+/** Who won, going by guesses. */
+function headline({ outcome, target, you_guessed: mine, they_guessed: theirs }: BattleData, them: string) {
+  if (outcome === 'waiting') return `Waiting for ${them}`
+  if (outcome === 'drawn') return 'A draw'
+  const won = target !== null ? outcome === 'won' : (mine ?? 0) > (theirs ?? 0)
+  return won ? 'You win' : `${them} wins`
 }
 
-/** Verdict first: who guessed best, whose listening won, an award each, the roast, every round. */
+/** Points and an award each; whose listening won, the roast and every round are a tap away. */
 function Ending({ battle, players }: { battle: BattleData; players: Players }) {
   const { you, them, me, opponent } = players
-  const { score, rounds } = battle
-  const [big, small] = headline(battle, players.opponent.display_name)
+  const { score, rounds, awards, you_guessed: mine, they_guessed: theirs, target } = battle
+  // Average Joe doesn't guess, so his half shows what you had to get.
+  const rival = target ?? theirs
+  const ahead = (mine ?? 0) - (rival ?? 0)
   const open = useOpenBattle()
   const start = useStartBattle()
   const rematch = () =>
@@ -64,67 +85,54 @@ function Ending({ battle, players }: { battle: BattleData; players: Players }) {
       initial={fadeFrom}
       animate={fadeTo}
       transition={fadeTransition}
-      className="mx-auto max-w-2xl space-y-5 pt-12 md:pt-0"
+      className="mx-auto max-w-3xl space-y-4 pt-12 md:pt-0"
     >
-      <div className="space-y-1 text-center">
-        <h1 className={cn('text-3xl font-extrabold tracking-tight break-words sm:text-4xl', battle.outcome === 'won' && 'text-accent')}>
-          {big}
-        </h1>
-        <motion.p
-          initial={{ scale: 0.4 }}
-          animate={{ scale: 1 }}
-          transition={{ type: 'spring', stiffness: 420, damping: 16 }}
-          className="text-6xl font-extrabold tabular"
-        >
-          {battle.you_guessed}
-          <span className="text-2xl text-muted"> of {battle.points}</span>
-        </motion.p>
-        <p className="text-sm text-muted">points for guessing right · {small}</p>
-      </div>
-      <div className="glass rounded-2xl p-4 text-center">
-        <p className="text-sm text-muted">Whose listening won?</p>
-        <p className="text-2xl font-extrabold break-words tabular">
-          You {score[you]} – {score[them]} {opponent.display_name}
-        </p>
-        {battle.taste_match !== null && (
-          <p className="text-sm text-muted">Taste match {battle.taste_match}%</p>
-        )}
-      </div>
-      <div className="grid grid-cols-2 gap-3">
-        {(
-          [
-            [you, me, 'You'],
-            [them, opponent, opponent.display_name],
-          ] as const
-        ).map(([side, who, label]) => (
-          <div key={side} className="glass flex min-w-0 flex-col items-center gap-1 rounded-2xl p-4 text-center">
-            <Fighter who={who} />
-            <p className="max-w-full truncate text-xs text-muted">{label}</p>
-            <p className="font-bold">{battle.awards[side].title}</p>
-            <p className="text-xs text-muted">{battle.awards[side].because}</p>
-          </div>
-        ))}
-      </div>
-      <div className="glass space-y-1 rounded-2xl p-4">
-        <p className="text-sm text-muted">Final verdict</p>
-        <p>“{battle.verdict}”</p>
+      <div className="flex min-h-[min(36rem,72svh)] flex-col overflow-hidden rounded-3xl ring-1 ring-white/10 md:min-h-96 md:flex-row">
+        <div className={cn(halfStyle, 'bg-you py-5', ahead >= 0 && 'grow-[1.5]')}>
+          <Name who={me} label="You" yours />
+          <Points n={mine} label={mine === 1 ? 'point' : 'points'} />
+          <Award title={awards[you].title} />
+        </div>
+        <div className={cn(stripStyle, 'md:w-64')}>
+          <h1 className="max-w-full text-2xl font-extrabold text-balance break-words">
+            {headline(battle, opponent.display_name)}
+          </h1>
+          <Button size="lg" className="w-full" onClick={rematch} disabled={start.isPending}>
+            <RotateCcw className="size-4" />
+            {start.isPending ? 'One moment…' : 'Rematch'}
+          </Button>
+          {start.isError && <BattleError error={start.error} />}
+        </div>
+        <div className={cn(halfStyle, 'bg-them py-5', ahead < 0 && rival !== null && 'grow-[1.5]')}>
+          <Name who={opponent} label={opponent.display_name} yours={false} />
+          {rival === null ? (
+            <p>Hasn't played yet</p>
+          ) : (
+            <Points n={rival} label={target !== null ? 'needed to win' : rival === 1 ? 'point' : 'points'} />
+          )}
+          <Award title={awards[them].title} />
+        </div>
       </div>
       <details className="glass group rounded-2xl p-4">
         <summary className="flex cursor-pointer list-none items-center justify-between font-semibold [&::-webkit-details-marker]:hidden">
           See all {rounds.length} rounds
           <ChevronDown className="size-4 text-muted transition-transform group-open:rotate-180" />
         </summary>
+        <dl className="space-y-3 pt-4 text-sm">
+          <Fact name="Whose listening won?">
+            You {score[you]} – {score[them]} {opponent.display_name}
+          </Fact>
+          {battle.taste_match !== null && <Fact name="Taste match">{battle.taste_match}%</Fact>}
+          <Fact name={`You: ${awards[you].title}`}>{awards[you].because}</Fact>
+          <Fact name={`${opponent.display_name}: ${awards[them].title}`}>{awards[them].because}</Fact>
+          <Fact name="Final verdict">{battle.verdict}</Fact>
+        </dl>
         <ol className="pt-3">
           {rounds.map((r) => (
             <RoundRow key={r.id} round={r} players={players} />
           ))}
         </ol>
       </details>
-      <Button size="lg" className="w-full" onClick={rematch} disabled={start.isPending}>
-        <RotateCcw className="size-4" />
-        {start.isPending ? 'Digging through your plays…' : 'Rematch'}
-      </Button>
-      {start.isError && <BattleError error={start.error} />}
       <p className="text-center text-xs text-faint">
         Plays from {day(battle.from)} to {day(battle.to)}, the days you both have.
         {opponent.is_bot && ' Average Joe is a bot and his listening is made up.'}
@@ -134,7 +142,7 @@ function Ending({ battle, players }: { battle: BattleData; players: Players }) {
 }
 
 /** One battle: the guessing game until you've played it, then the ending. */
-export function Battle({ id }: { id: string }) {
+export function Battle({ id, onLeave }: { id: string; onLeave: () => void }) {
   const battle = useBattle(id)
   const me = useMe()
 
@@ -152,7 +160,7 @@ export function Battle({ id }: { id: string }) {
     opponent,
   }
   return battle.data.outcome === 'your_turn' ? (
-    <GuessRounds battle={battle.data} players={players} />
+    <GuessRounds battle={battle.data} players={players} onLeave={onLeave} />
   ) : (
     <Ending battle={battle.data} players={players} />
   )

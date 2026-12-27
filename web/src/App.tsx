@@ -274,7 +274,7 @@ export function App() {
   ) : artist ? (
     <Artist name={artist} />
   ) : battle ? (
-    battle.id ? <Battle id={battle.id} /> : <Battles with={battle.with} />
+    battle.id ? <Battle id={battle.id} onLeave={closeBattle} /> : <Battles with={battle.with} />
   ) : friend ? (
     <Friend userId={friend} onBack={closeFriend} />
   ) : recent ? (

@@ -4,7 +4,7 @@ import { StyleSheet, Text, View } from 'react-native'
 import { type Find, usePicture } from '@/lib/pictures'
 import { colors, radius } from '@/theme'
 
-const initials = (name: string) =>
+export const initials = (name: string) =>
   name
     .split(/\s+/)
     .slice(0, 2)
@@ -29,14 +29,14 @@ export function Artwork({
   size: number
   round?: boolean
   find?: Find
-  /** Too blurred to recognise, for a battle's mystery artist. */
+  /** Blurred, but a fan should still recognise them: a battle's mystery artist. */
   blur?: boolean
 }) {
   const found = usePicture(find, src, true)
   src = src || found.data?.image
   const shape = { width: size, height: size, borderRadius: round ? size / 2 : radius.art }
   if (src) {
-    return <Image source={src} style={shape} contentFit="cover" blurRadius={blur ? 40 : 0} transition={200} accessible={false} />
+    return <Image source={src} style={shape} contentFit="cover" blurRadius={blur ? 16 : 0} transition={200} accessible={false} />
   }
   return (
     <View style={[styles.fallback, shape]}>

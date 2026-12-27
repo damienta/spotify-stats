@@ -1,7 +1,9 @@
+import Ionicons from '@expo/vector-icons/Ionicons'
 import { useQueryClient } from '@tanstack/react-query'
-import { useEffect, useRef, useState } from 'react'
-import { Pressable, StyleSheet, Text, View } from 'react-native'
-import Animated, { ZoomIn } from 'react-native-reanimated'
+import { type ReactNode, useEffect, useRef, useState } from 'react'
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
+import Animated, { LinearTransition, ZoomIn } from 'react-native-reanimated'
+import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import { keepGuesses, savedGuesses } from '@/lib/battles'
 import { findFor, preloadPicture } from '@/lib/pictures'
@@ -9,7 +11,7 @@ import { useSaveGuesses } from '@/lib/queries'
 import { updateSettings, useSettings } from '@/lib/settings'
 import { blindGuess, blindTapped, pointsFor, pointsShown, twists } from '@/lib/twists'
 import type { Battle, BattleExample, BattleRound, BattleScore, Opponent, Side } from '@/lib/types'
-import { colors, radius, space } from '@/theme'
+import { colors } from '@/theme'
 
 import { Artwork } from './artwork'
 import { Button } from './button'
@@ -37,37 +39,39 @@ const pop = () => ZoomIn.springify().damping(14).stiffness(260)
 const exampleFind = (e: BattleExample) => findFor(e.kind, e, e.name)
 const pictures = (round: BattleRound) => [...round.a.examples, ...round.b.examples].map(exampleFind)
 
-function Pictures({
-  examples,
-  big,
-  hidden,
-}: {
-  examples: BattleExample[]
-  big?: boolean
-  hidden?: boolean
-}) {
-  const size = big ? 128 : examples.length === 1 ? 88 : 40
+function Pictures({ examples, hidden }: { examples: BattleExample[]; hidden?: boolean }) {
   return (
     <View style={styles.pictures}>
       {examples.map((e) => (
         <Artwork
           key={`${e.kind}${e.track_id}${e.name}`}
-          name={hidden ? '' : e.name}
+          name={hidden ? '?' : e.name}
           blur={hidden}
-          size={size}
+          size={examples.length === 1 ? 96 : 72}
           round={e.kind === 'artist'}
           find={exampleFind(e)}
         />
       ))}
-      {hidden && <Text style={styles.mystery}>?</Text>}
     </View>
   )
 }
 
-/** One side of the face-off: a button until you've guessed, then their real number. */
+/** Whose half it is. Long names shrink and wrap rather than being cut off. */
+export function Name({ who, label, yours }: { who: Players['me']; label: string; yours: boolean }) {
+  return (
+    <View style={styles.who}>
+      <Fighter who={who} size={36} rival={!yours} />
+      <Text style={[styles.whoName, label.length > 16 && styles.whoLong]}>{label}</Text>
+    </View>
+  )
+}
+
+/** Half the screen: a button until you've guessed, then their real number. */
 function Half({
   who,
   label,
+  yours,
+  top,
   score,
   shared,
   blind,
@@ -76,66 +80,61 @@ function Half({
 }: {
   who: Players['me']
   label: string
+  yours: boolean
+  top: boolean
   score: BattleScore
-  /** Both sides are about the same thing, which is shown once above them. */
+  /** Both sides are about the same thing, which is shown once between them. */
   shared: boolean
   /** Not guessed yet, and only the number is shown: whose is it? */
   blind: boolean
-  /** After guessing: whether this was the one to pick, and whether you picked it. */
+  /** After guessing: whether this side won, and whether you picked it. */
   answer: { won: boolean; picked: boolean } | null
   onGuess: () => void
 }) {
+  const insets = useSafeAreaInsets()
+  const { examples } = score
   return (
-    <Pressable
-      onPress={onGuess}
-      disabled={!!answer}
-      accessibilityRole="button"
-      style={({ pressed }) => [
-        styles.half,
-        !answer && styles.halfOpen,
-        pressed && styles.halfPressed,
-        answer?.won && styles.halfWon,
-        answer?.picked && !answer.won && styles.halfWrong,
+    <Animated.View
+      layout={LinearTransition.duration(400)}
+      style={[
+        styles.side,
+        answer?.won && styles.winner,
+        { backgroundColor: blind ? colors.surface : yours ? colors.you : colors.them },
       ]}
     >
-      <View style={styles.who}>
-        {!blind && <Fighter who={who} size={30} />}
-        <Text style={styles.whoName} numberOfLines={1}>
-          {blind ? 'Yours?' : label}
-        </Text>
-      </View>
-      {!shared && !blind && score.examples.length > 0 && <Pictures examples={score.examples} />}
-      {!shared && !blind && (
-        <View>
-          {/* One example is already named by its hint. */}
-          {score.examples.length > 1 && (
-            <Text style={styles.names}>{score.examples.map((e) => e.name).join(', ')}</Text>
-          )}
-          <Text style={styles.hint}>{score.hint}</Text>
-        </View>
-      )}
-      <View style={styles.push} />
-      {answer ? (
-        <>
+      <Pressable
+        onPress={onGuess}
+        disabled={!!answer}
+        accessibilityRole="button"
+        style={({ pressed }) => [
+          styles.half,
+          top ? { paddingTop: insets.top + 12 } : { paddingBottom: insets.bottom + 12 },
+          pressed && styles.pressed,
+        ]}
+      >
+        {blind ? (
+          <>
+            <Text style={styles.number}>{score.shown}</Text>
+            <Text style={styles.names}>Yours?</Text>
+          </>
+        ) : (
+          <Name who={who} label={label} yours={yours} />
+        )}
+        {answer && (
           <Animated.View entering={pop()}>
-            <Text style={[styles.number, answer.won && styles.green]} adjustsFontSizeToFit numberOfLines={2}>
-              {score.shown}
-            </Text>
+            <Text style={[styles.number, !answer.won && styles.lost]}>{score.shown}</Text>
           </Animated.View>
-          <Text style={styles.hint}>{score.detail}</Text>
-          {/* Takes up its line on both sides, so the two numbers stay level. */}
-          <Text style={[styles.names, !answer.picked && styles.invisible]} aria-hidden={!answer.picked}>
-            Your guess
+        )}
+        {!answer && !blind && !shared && examples.length > 0 && <Pictures examples={examples} />}
+        {/* The loser's half is too small for more than the number. */}
+        {!blind && !shared && examples.length > 0 && (!answer || (answer.won && examples.length === 1)) && (
+          <Text style={styles.names} numberOfLines={2}>
+            {examples.map((e) => e.name).join(', ')}
           </Text>
-        </>
-      ) : blind ? (
-        <Text style={styles.number}>{score.shown}</Text>
-      ) : (
-        <Text style={styles.unknown} aria-hidden>
-          ?
-        </Text>
-      )}
-    </Pressable>
+        )}
+        {answer?.picked && <Text style={styles.picked}>Your guess</Text>}
+      </Pressable>
+    </Animated.View>
   )
 }
 
@@ -177,42 +176,61 @@ function Clock({ onEnd }: { onEnd: () => void }) {
   )
 }
 
-/** The rules, and Start. Its own screen so the first round's clock can't surprise anyone. */
+/** Who's playing, and Start. Its own screen so the first round's clock can't surprise anyone. */
 function Intro({ battle, players, onStart }: { battle: Battle; players: Players; onStart: () => void }) {
   const { battleTimer } = useSettings()
   const { me, opponent } = players
-  const rules = battle.target !== null
-    ? `One round is worth double. Get ${battle.target} of ${battle.points} points to beat him.`
-    : `One round is worth double. ${opponent.display_name} gets the same ones, and most points wins.`
   return (
-    <View style={styles.intro}>
-      <View style={styles.versus}>
-        <Fighter who={me} size={64} />
-        <Text style={styles.v}>v</Text>
-        <Fighter who={opponent} size={64} />
+    <>
+      <View style={[styles.side, styles.half, { backgroundColor: colors.you }]}>
+        <Fighter who={me} size={80} />
+        <Text style={styles.title}>You</Text>
       </View>
-      <Text style={styles.title} accessibilityRole="header">
-        You v {opponent.display_name}
-      </Text>
-      <Text style={styles.rules}>
-        {battle.length} rounds about your real listening
-        {opponent.is_bot ? ' and his made-up listening' : ''}. Tap who you think wins each one.{' '}
-        {rules}
-      </Text>
-      <View style={styles.wide}>
-        <Text style={styles.small}>Time to guess</Text>
-        <Segmented<'on' | 'off'>
-          value={battleTimer ? 'on' : 'off'}
-          onChange={(v) => updateSettings({ battleTimer: v === 'on' })}
-          options={[
-            { value: 'on', label: `${GUESS_MS / 1000} seconds` },
-            { value: 'off', label: 'No timer' },
-          ]}
-        />
+      <View style={styles.strip}>
+        <Text style={styles.goal} accessibilityRole="header">
+          {battle.target !== null
+            ? `${battle.target} of ${battle.points} points to win`
+            : `${battle.length} rounds, most points wins`}
+        </Text>
+        <View style={styles.wide}>
+          <Segmented<'on' | 'off'>
+            value={battleTimer ? 'on' : 'off'}
+            onChange={(v) => updateSettings({ battleTimer: v === 'on' })}
+            options={[
+              { value: 'on', label: `${GUESS_MS / 1000} seconds` },
+              { value: 'off', label: 'No timer' },
+            ]}
+          />
+        </View>
+        <View style={styles.wide}>
+          <Button label="Start" onPress={onStart} />
+        </View>
       </View>
-      <View style={styles.wide}>
-        <Button label="Start" onPress={onStart} />
+      <View style={[styles.side, styles.half, { backgroundColor: colors.them }]}>
+        <Fighter who={opponent} size={80} rival />
+        <Text style={styles.title}>{opponent.display_name}</Text>
+        {opponent.is_bot && <Text style={styles.names}>Bot, made-up music</Text>}
       </View>
+    </>
+  )
+}
+
+/** The whole screen while you play. It scrolls only if big text needs more room than there is. */
+function Stage({ onLeave, children }: { onLeave: () => void; children: ReactNode }) {
+  const insets = useSafeAreaInsets()
+  return (
+    <View style={styles.screen}>
+      <ScrollView contentContainerStyle={styles.stage} bounces={false}>
+        {children}
+      </ScrollView>
+      <Pressable
+        onPress={onLeave}
+        accessibilityRole="button"
+        accessibilityLabel="Leave battle"
+        style={({ pressed }) => [styles.leave, { top: insets.top + 8 }, pressed && styles.pressed]}
+      >
+        <Ionicons name="close" size={22} color={colors.text} />
+      </Pressable>
     </View>
   )
 }
@@ -220,12 +238,11 @@ function Intro({ battle, players, onStart }: { battle: Battle; players: Players;
 export function GuessRounds({
   battle,
   players,
-  onRound,
+  onLeave,
 }: {
   battle: Battle
   players: Players
-  /** A new round, or the end: the page scrolls back to the top. */
-  onRound: () => void
+  onLeave: () => void
 }) {
   const { you, them, me, opponent } = players
   const { rounds } = battle
@@ -257,10 +274,7 @@ export function GuessRounds({
   const finish = () =>
     // Not mutate's own onSuccess: the ending has replaced this screen by then, so it never runs.
     void save.mutateAsync(guesses).then(
-      () => {
-        keepGuesses(battle.id, null)
-        onRound()
-      },
+      () => keepGuesses(battle.id, null),
       () => undefined, // Shown below, from save.isError.
     )
   const failed = save.isError && (
@@ -269,10 +283,12 @@ export function GuessRounds({
     </Text>
   )
 
+  const stage = (children: ReactNode) => <Stage onLeave={onLeave}>{children}</Stage>
+
   // Came back after the last round, before it was saved.
   if (index >= rounds.length) {
-    return (
-      <View style={styles.intro}>
+    return stage(
+      <View style={styles.popUp}>
         <Text style={styles.title}>That’s every round played.</Text>
         <View style={styles.wide}>
           <Button
@@ -282,12 +298,12 @@ export function GuessRounds({
           />
         </View>
         {failed}
-      </View>
+      </View>,
     )
   }
 
   if (phase === 'start') {
-    return <Intro battle={battle} players={players} onStart={() => setPhase('intro')} />
+    return stage(<Intro battle={battle} players={players} onStart={() => setPhase('intro')} />)
   }
 
   const round = rounds[index]
@@ -297,7 +313,7 @@ export function GuessRounds({
     </Text>
   ))
   if (phase === 'intro') {
-    return (
+    return stage(
       <View style={styles.popUp} accessibilityLiveRegion="polite">
         <Animated.View key={index} entering={pop()}>
           <Text style={styles.roundNumber}>Round {index + 1}</Text>
@@ -310,7 +326,7 @@ export function GuessRounds({
             {badges}
           </Animated.View>
         )}
-      </View>
+      </View>,
     )
   }
 
@@ -331,97 +347,105 @@ export function GuessRounds({
     one.length === 1 && two.length === 1 && same(one[0].name, two[0].name) && same(round.a.hint, round.b.hint)
   // Blind: you tap the number you think is yours, and the two come in the battle's own order.
   const blind = round.special === 'blind'
-  const target = blind ? you : round.winner
   const tapped = blind && picked ? blindTapped(round, you, picked) : picked
   const sides: Side[] = blind ? (round.flip ? ['b', 'a'] : ['a', 'b']) : [you, them]
   const last = index === rounds.length - 1
 
-  return (
-    <View style={styles.game}>
-      <View style={styles.head}>
-        <Text style={styles.progress} numberOfLines={1}>
-          Round {index + 1} of {rounds.length} · {round.title}
-        </Text>
-        {/* A new key each time the score goes up, so it pops. */}
-        <Animated.View key={points} entering={points ? pop() : undefined} style={styles.pill}>
-          <Text style={styles.pillText}>{pointsShown(points)}</Text>
-        </Animated.View>
-      </View>
-      {answered || !battleTimer ? (
-        <View style={styles.noClock} />
-      ) : (
-        <Clock key={index} onEnd={() => guess(null)} />
-      )}
-      {badges.length > 0 && <View style={styles.badges}>{badges}</View>}
-      <Text style={styles.question} accessibilityRole="header">
-        {round.question}
-      </Text>
-      {shared && <Pictures examples={one} big hidden={round.special === 'mystery' && !answered} />}
-      <View style={styles.halves}>
-        {sides.map((side) => (
-          <Half
-            key={side}
-            who={side === you ? me : opponent}
-            label={side === you ? 'You' : opponent.display_name}
-            score={round[side]}
-            shared={shared}
-            blind={blind && !answered}
-            answer={answered ? { won: target === side, picked: tapped === side } : null}
-            onGuess={() => guess(blind ? blindGuess(round, you, side) : side)}
-          />
-        ))}
-      </View>
-      <View style={styles.answer} accessibilityLiveRegion="polite">
+  const half = (side: Side, top: boolean) => (
+    <Half
+      key={side}
+      who={side === you ? me : opponent}
+      label={side === you ? 'You' : opponent.display_name}
+      yours={side === you}
+      top={top}
+      score={round[side]}
+      shared={shared}
+      blind={blind && !answered}
+      answer={answered ? { won: round.winner === side, picked: tapped === side } : null}
+      onGuess={() => guess(blind ? blindGuess(round, you, side) : side)}
+    />
+  )
+
+  return stage(
+    <>
+      {half(sides[0], true)}
+      <Animated.View layout={LinearTransition.duration(400)} style={styles.strip}>
+        <View style={styles.head}>
+          <Text style={styles.progress}>
+            {index + 1} of {rounds.length}
+          </Text>
+          {badges}
+          {/* A new key each time the score goes up, so it pops. */}
+          <Animated.View key={points} entering={points ? pop() : undefined}>
+            <Text style={styles.points}>{pointsShown(points)}</Text>
+          </Animated.View>
+        </View>
+        {shared && <Pictures examples={one} hidden={round.special === 'mystery' && !answered} />}
         {answered ? (
           <>
-            <Animated.View entering={pop()}>
-              <Text style={[styles.verdict, correct && styles.green]}>
-                {correct ? `Right! +${round.points ?? 1}` : picked ? 'Wrong' : 'Time’s up'}
-              </Text>
-            </Animated.View>
-            <Text style={styles.roast}>“{round.roast}”</Text>
+            <View style={styles.answer} accessibilityLiveRegion="polite">
+              <Animated.View entering={pop()}>
+                <Text style={[styles.verdict, correct && styles.green]}>
+                  {correct ? `Right! +${round.points ?? 1}` : picked ? 'Wrong' : 'Time’s up'}
+                </Text>
+              </Animated.View>
+              <Text style={styles.roast}>{round.roast}</Text>
+            </View>
+            <View style={styles.wide}>
+              <Button
+                label={save.isPending ? 'Saving…' : last ? 'See the result' : 'Next'}
+                disabled={save.isPending}
+                onPress={() => {
+                  if (last) return finish()
+                  setIndex(index + 1)
+                  setPhase('intro')
+                }}
+              />
+            </View>
+            {failed}
           </>
         ) : (
-          <Text style={styles.small}>
-            {blind ? 'Tap the number you think is yours' : 'Tap who you think it is'}
-          </Text>
+          <>
+            <Text style={styles.question} accessibilityRole="header">
+              {round.question}
+            </Text>
+            {blind && <Text style={styles.small}>Tap your number</Text>}
+            {battleTimer && <Clock key={index} onEnd={() => guess(null)} />}
+          </>
         )}
-      </View>
-      {answered && (
-        <Button
-          label={save.isPending ? 'Saving…' : last ? 'See the result' : 'Next round'}
-          disabled={save.isPending}
-          onPress={() => {
-            if (last) return finish()
-            setIndex(index + 1)
-            setPhase('intro')
-            onRound()
-          }}
-        />
-      )}
-      {failed}
-    </View>
+      </Animated.View>
+      {half(sides[1], false)}
+    </>,
   )
 }
 
+// The battle's layout: two halves with a strip between them. The ending (app/battles/[id].tsx)
+// uses it too.
+export const split = StyleSheet.create({
+  half: { alignItems: 'center', justifyContent: 'center', gap: 8, padding: 12 },
+  strip: { alignItems: 'center', gap: 12, padding: 16, backgroundColor: colors.bg },
+  names: { color: colors.onSide, fontSize: 14, textAlign: 'center' },
+})
+
 const styles = StyleSheet.create({
-  pictures: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
-  mystery: { position: 'absolute', color: colors.text, fontSize: 64, fontWeight: '800' },
-  half: {
-    flex: 1,
-    minWidth: 0,
+  ...split,
+  half: { ...split.half, flexGrow: 1 },
+  screen: { flex: 1, backgroundColor: colors.bg },
+  stage: { flexGrow: 1 },
+  side: { flexGrow: 1 },
+  winner: { flexGrow: 3 },
+  pressed: { backgroundColor: 'rgba(255,255,255,0.12)' },
+  leave: {
+    position: 'absolute',
+    left: 12,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
     alignItems: 'center',
-    gap: 8,
-    padding: 12,
-    borderRadius: radius.card,
-    borderWidth: 2,
-    borderColor: 'transparent',
-    backgroundColor: colors.card,
+    justifyContent: 'center',
+    backgroundColor: 'rgba(0,0,0,0.35)',
   },
-  halfOpen: { borderColor: 'rgba(255,255,255,0.15)' },
-  halfPressed: { transform: [{ scale: 0.96 }], backgroundColor: 'rgba(255,255,255,0.12)' },
-  halfWon: { borderColor: colors.accent, backgroundColor: 'rgba(29,185,84,0.1)' },
-  halfWrong: { borderColor: colors.danger },
+  pictures: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
   badges: { flexDirection: 'row', justifyContent: 'center', gap: 8 },
   badge: {
     color: colors.orange,
@@ -433,23 +457,30 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: '700',
   },
-  who: { minHeight: 30, flexDirection: 'row', alignItems: 'center', gap: 8, maxWidth: '100%' },
-  whoName: { color: colors.text, fontSize: 15, fontWeight: '700', flexShrink: 1 },
-  names: { color: colors.text, fontSize: 12, fontWeight: '600', textAlign: 'center' },
-  hint: { color: colors.muted, fontSize: 12, textAlign: 'center' },
-  push: { flex: 1 },
+  // Keeps a long name in the top half clear of the X.
+  who: { flexDirection: 'row', alignItems: 'center', gap: 8, marginHorizontal: 48 },
+  whoName: { color: colors.text, fontSize: 18, fontWeight: '700', flexShrink: 1 },
+  whoLong: { fontSize: 14 },
   number: {
     color: colors.text,
-    fontSize: 30,
+    fontSize: 48,
     fontWeight: '800',
     textAlign: 'center',
     fontVariant: ['tabular-nums'],
   },
+  lost: { fontSize: 26 },
+  picked: {
+    color: colors.text,
+    backgroundColor: 'rgba(0,0,0,0.3)',
+    borderRadius: 999,
+    overflow: 'hidden',
+    paddingHorizontal: 12,
+    paddingVertical: 3,
+    fontSize: 12,
+    fontWeight: '600',
+  },
   green: { color: colors.accent },
-  invisible: { opacity: 0 },
-  unknown: { color: 'rgba(255,255,255,0.3)', fontSize: 36, fontWeight: '800' },
-  clock: { flexDirection: 'row', alignItems: 'center', gap: 12, height: 24 },
-  noClock: { height: 24 },
+  clock: { flexDirection: 'row', alignItems: 'center', gap: 12, height: 24, alignSelf: 'stretch' },
   track: {
     flex: 1,
     height: 10,
@@ -466,30 +497,26 @@ const styles = StyleSheet.create({
     fontWeight: '800',
     fontVariant: ['tabular-nums'],
   },
-  intro: { alignItems: 'center', gap: 20, paddingTop: 24 },
-  versus: { flexDirection: 'row', alignItems: 'center', gap: 16 },
-  v: { color: colors.muted, fontSize: 24, fontWeight: '800' },
-  title: { color: colors.text, fontSize: 28, fontWeight: '800', textAlign: 'center' },
-  rules: { color: colors.muted, fontSize: 16, lineHeight: 23, textAlign: 'center' },
-  wide: { alignSelf: 'stretch', gap: 8 },
+  title: { color: colors.text, fontSize: 24, fontWeight: '800', textAlign: 'center' },
+  goal: { color: colors.text, fontSize: 18, fontWeight: '700', textAlign: 'center' },
+  wide: { alignSelf: 'stretch' },
   small: { color: colors.muted, fontSize: 14, textAlign: 'center' },
-  popUp: { minHeight: 420, alignItems: 'center', justifyContent: 'center', gap: 8 },
+  popUp: { flexGrow: 1, alignItems: 'center', justifyContent: 'center', gap: 8, padding: 16 },
   roundNumber: { color: colors.accent, fontSize: 60, fontWeight: '800' },
   roundTitle: { color: colors.text, fontSize: 24, fontWeight: '700', textAlign: 'center' },
-  game: { gap: 16 },
-  head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
-  progress: { flex: 1, color: colors.muted, fontSize: 14, fontWeight: '600' },
-  pill: {
-    borderRadius: 999,
-    paddingHorizontal: 14,
-    paddingVertical: 5,
-    backgroundColor: 'rgba(29,185,84,0.15)',
+  head: {
+    alignSelf: 'stretch',
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
   },
-  pillText: { color: colors.accent, fontSize: 17, fontWeight: '800', fontVariant: ['tabular-nums'] },
-  question: { color: colors.text, fontSize: 24, fontWeight: '800', textAlign: 'center' },
-  halves: { flexDirection: 'row', gap: space.gap },
-  answer: { minHeight: 90, alignItems: 'center', gap: 4 },
-  verdict: { color: colors.orange, fontSize: 28, fontWeight: '800' },
-  roast: { color: colors.muted, fontSize: 16, lineHeight: 23, textAlign: 'center' },
+  progress: { color: colors.muted, fontSize: 14, fontWeight: '600', fontVariant: ['tabular-nums'] },
+  points: { color: colors.accent, fontSize: 16, fontWeight: '800', fontVariant: ['tabular-nums'] },
+  question: { color: colors.text, fontSize: 21, fontWeight: '800', textAlign: 'center' },
+  answer: { alignItems: 'center', gap: 4 },
+  verdict: { color: colors.orange, fontSize: 24, fontWeight: '800' },
+  roast: { color: colors.text, fontSize: 16, lineHeight: 23, textAlign: 'center' },
   error: { color: colors.danger, fontSize: 14, textAlign: 'center' },
 })

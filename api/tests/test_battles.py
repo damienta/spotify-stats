@@ -332,7 +332,7 @@ def test_twists():
         for r in rounds:
             if r["special"] == "mystery":
                 assert r["a"]["name"] not in r["question"]
-                assert "this mystery artist" in r["question"]
+                assert "this artist" in r["question"]
             if r["special"] == "blind":
                 assert r["id"] != "the_roast"
                 flips.add(r["flip"])
