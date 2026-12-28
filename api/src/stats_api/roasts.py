@@ -150,6 +150,22 @@ ROASTS: dict[str, list[str]] = {
         "{w} will never let this go.",
         "{l} isn't late. {w} is insufferable.",
     ],
+    "rabbit_hole": [
+        "{w}? Pick a lane.",
+        "{l} found a favourite and stopped looking.",
+    ],
+    "genre_rivalry": [
+        "{l} is only here for the chorus.",
+        "{w} lives there. {l} is a tourist.",
+    ],
+    "mainstreamer": [
+        "{w}'s taste came pre-installed.",
+        "{w} is what the charts are for.",
+    ],
+    "underground_expert": [
+        "{w} knows the whole fanbase by name.",
+        "{w}'s favourites would love a second listener.",
+    ],
     "short_attention_span": [
         "The intro never stood a chance.",
         "{w} has skipped this roast too.",
@@ -185,6 +201,10 @@ AWARD_LINES: dict[str, list[str]] = {
     "The Unemployed DJ": [
         "{name} works a DJ's hours without the bookings.",
         "{name} has soundtracked every waking moment.",
+    ],
+    "The Gatekeeper": [
+        "{name} liked them before they had a name.",
+        "{name} says you wouldn't have heard of them.",
     ],
     "The Walking Spotify Playlist": [
         "{name} has played everything and finished nothing.",

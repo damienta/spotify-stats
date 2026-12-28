@@ -93,7 +93,19 @@ Spotify limit recovers. Initials show in the meantime.
 3. **Look up on demand.** If the app shows a row without a picture, the API looks up just that
    one.
 4. **Refresh old entries.** Artists change photos; re-check entries older than a few months.
-5. **Genres from elsewhere.** Last.fm or MusicBrainz, cached the same way.
+
+## Genres and fame
+
+Battles need to know what kind of music an artist makes and how famous they are, which Spotify no
+longer says. `stats_jobs/artist_facts.py` finds out at the end of each run and keeps it in the
+catalogue file: `"facts": { "<artist id>": { "genres": ["hip hop"], "views": 18141, "checked_at": … } }`.
+
+- **Wikidata** says which English Wikipedia page belongs to a Spotify artist ID; **Wikipedia** gives
+  the genres in its info box and its page views over 60 days, kept as views a month.
+- Twenty artists take three requests, 7 seconds apart (Wikimedia allows 10 a minute from apps that
+  don't give contact details), and a run does 80 artists at most.
+- It runs last, after everything else is saved, and stops when under a minute of the run is left or
+  Wikimedia refuses. Facts are checked again after 90 days.
 
 ## The concerts cache
 

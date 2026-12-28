@@ -1,6 +1,6 @@
 # Handoff
 
-Where the project stands on 26 December 2026, how to run it, and what's next. For how it works,
+Where the project stands on 28 December 2026, how to run it, and what's next. For how it works,
 read [architecture/README.md](architecture/README.md); for why, read
 [architecture/decisions.md](architecture/decisions.md); for pictures and caching, read
 [architecture/caching.md](architecture/caching.md). Plans for bigger pieces are in
@@ -158,8 +158,8 @@ the app sees them. The web app is different: merging to `main` puts it on the si
 ## Next steps
 
 ### Waiting on a go-ahead
-- **A clear login message for people not on Spotify's list** (`fix/login-not-on-list`): they got
-  "Internal Server Error". Apply, then merge.
+- **Genre and fame battle rounds** (`feat/genre-and-fame-rounds`): apply, then merge. The rounds
+  appear over the next hours and days, as the hourly job looks artists up.
 
 ### Damien's to-do list
 1. **Try the phone app on your phone**: reload Expo Go, go through all six tabs, the artist,
@@ -192,8 +192,8 @@ the app sees them. The web app is different: merging to `main` puts it on the si
     others), and close #69 when you no longer want it.
 
 ### Claude's build list, in order
-1. **Battles**: Damien's edits after playing, then the genre and popularity rounds from
-   MusicBrainz and ListenBrainz (free, no key).
+1. **Battles**: Damien's edits after playing. Once the genre and fame rounds are live, check
+   `artists_looked_up` in the stats job's log and that the rounds turn up.
 2. **The phone app in a browser is blank at `/` when logged out** (it stops at `/auth`; `/login`
    works). Check whether a real phone does it too.
 3. **QR code as a pop-up** (optional): bigger and easier to scan in person, on web and phone.
@@ -206,14 +206,14 @@ Done in December: phone polish (#84), pictures when shown (#85). The Top tab kee
 ### Ideas, not yet planned
 - Live (real-time) battles over WebSockets, after the plan in plans/battles.md.
 - Apple Music support.
-- Genres from Last.fm or MusicBrainz (Spotify no longer returns them), then a Genres tab.
+- A Genres tab: battles already look up each artist's genres (from Wikipedia).
 - Push notifications for new UK gigs by your top artists (suggested by Claude).
 - Phone app on TestFlight / the App Store ($99 a year) or EAS builds instead of Expo Go.
 - Timezone setting (stats are worked out in Europe/London).
 - Weekly or monthly recap card to share (suggested by Claude).
 
 ### Data platform (the CV stages)
-- Stage 2: Airflow + dbt over the S3 data (star schema, tests), genres from Last.fm.
+- Stage 2: Airflow + dbt over the S3 data (star schema, tests).
 - Stage 3: Iceberg tables on S3, Athena, a Spark backfill.
 - Stage 4: Kafka + Flink for live "today" counts.
 - Stage 5: Kubernetes (kind/k3d), Prometheus + Grafana.

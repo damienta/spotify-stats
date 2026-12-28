@@ -16,6 +16,9 @@ import duckdb
 
 from stats_jobs.stats import STREAM_THRESHOLD_MS
 
+# As in stats_api.battles (REAL_PLAYS): fewer plays than this isn't a real favourite.
+ARTIST_PLAYS = 10
+
 
 def battle_profile(con: duckdb.DuckDBPyConnection) -> dict[str, Any]:
     """`at` is the minute each play was logged, on the listener's clock, counted from 1970, so
@@ -69,8 +72,18 @@ def battle_profile(con: duckdb.DuckDBPyConnection) -> dict[str, Any]:
 
 
 def most_played(profile: dict[str, Any], count: int) -> list[str]:
-    """The track ids of someone's most-played songs."""
-    ids = (profile["songs"][s][3] for s, _ in Counter(profile["song"]).most_common(count))
+    """The track ids of someone's most-played songs, then one song by each other artist they play
+    a fair amount: it's through a song that battles find out who an artist is."""
+    plays = Counter(profile["song"])
+    songs = [s for s, _ in plays.most_common()]
+    artist_plays: Counter[int] = Counter()
+    best: dict[int, int] = {}
+    for s in songs:
+        artist = profile["songs"][s][1]
+        artist_plays[artist] += plays[s]
+        best.setdefault(artist, s)
+    others = [best[a] for a, n in artist_plays.most_common() if n >= ARTIST_PLAYS]
+    ids = (profile["songs"][s][3] for s in dict.fromkeys([*songs[:count], *others]))
     return [i for i in ids if i]
 
 

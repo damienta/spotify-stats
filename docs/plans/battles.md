@@ -1,8 +1,8 @@
 # Plan: Spotify Battles
 
-**Status, 27 December 2026: steps 1 to 4 and the release-date half of step 5 are live. The new look
-is live too: see [The split screen](#the-split-screen-l1). The genre and
-popularity half of step 5 is not built: see [What's left](#whats-left-26-december).** This
+**Status, 28 December 2026: steps 1 to 5a are live, and so is the new look: see
+[The split screen](#the-split-screen-l1). Step 5b, genres and fame, is built and waiting to go
+live: see [Genres and fame](#genres-and-fame-28-december).** This
 replaces the earlier "most minutes in 7 days" idea.
 
 **How to edit this:** write in the "Your change" column in [Your decisions](#1-your-decisions),
@@ -143,7 +143,7 @@ shares 40 with you. So 11 and 18 use a share of each person's own listening, whi
 | 28 | The Time Traveller | Most music from before you were born | age | Lookup, and we'd have to ask your birth year |
 | 29 | The Short Attention Span | Highest share of songs skipped | skips | History |
 | 30 | The Main Character | One artist's biggest takeover of a single month | takeover | Ready |
-| 31 | The NPC | Most mainstream music | mainstream | Lookup |
+| 31 | The Mainstreamer (was The NPC, which is an award) | Most mainstream music | mainstream | Lookup |
 | 32 | The Underground Expert | Most obscure artists | mainstream | Lookup |
 | 33 | The One Album Wonder | Most hours on one album | album | Ready |
 | 34 | The Musical Hoarder | Most different songs | variety | Ready |
@@ -237,21 +237,31 @@ Your guesses get their own score ("You guessed 3 of 4"). They don't change who w
   They cover each person's 300 most-played songs, filled in by the hourly job over a few hours or
   days, and leave out remasters, live and best-of albums, whose dates are wrong for this.
 
-### What's left (26 December)
+### Genres and fame (28 December)
 
-| Round or award | Needs |
+Spotify no longer gives either, so the hourly job asks Wikidata which Wikipedia page belongs to an
+artist's Spotify ID, then reads the genres and page views from Wikipedia. Free, no account, and only
+artist IDs and names are sent. Each artist is looked up once for everyone and refreshed every 90
+days, 80 an hour at most, because Wikipedia allows few requests from apps that give no contact
+details.
+
+| Round or award | Decided by |
 |---|---|
-| The Rabbit Hole | Genres |
-| The NPC (as a round), The Underground Expert, The Gatekeeper | How popular each artist is |
-| The Deep Cut | An artist's most popular songs |
+| The Rabbit Hole | How many of 14 broad genres are at least 5% of your listening |
+| The Genre Rivalry (new) | Share of your listening in a random genre you both play |
+| The Mainstreamer | Monthly Wikipedia views of your typical artist (half your listening is more famous) |
+| The Underground Expert | Artists played 10+ times with under 100 Wikipedia views a day |
+| The Gatekeeper (award) | Share of plays going to those artists |
 
-Last.fm is out (Damien, 27 December: it wants a paid plan). Two free, open sources cover all three
-and need no key: **MusicBrainz** for genres, and **ListenBrainz** for listener counts and an artist's
-top songs. Tried on a few famous artists and both work, though MusicBrainz is sometimes too busy to
-answer. Each allows one request a second. MusicBrainz genres are for non-commercial use, with a
-credit, so they'd need a licence or to come out if the app ever earns money (paid Gigs links count).
-The Music Tourist and the mood awards (Heartbreak Specialist
-and the others) are dropped: the data for them would be guesswork.
+- A round is skipped unless we know the genre (or fame) of artists making up at least half of both
+  people's listening, so new rounds turn up as the lookups fill in.
+- An artist's genres are the first three on their page, and they count fully towards each.
+- Only English Wikipedia is counted, so artists famous in other languages look less famous.
+- The demo leaves these rounds out, as it does the release-date ones: its artists are made up.
+
+**Left out:** The Deep Cut (no good free source for how popular a song is). Last.fm wants a paid plan;
+MusicBrainz was often too busy, and ListenBrainz's counts are skewed. The Music Tourist and the mood
+awards (Heartbreak Specialist and the others) would be guesswork.
 
 ## 1. Your decisions
 
@@ -361,7 +371,7 @@ battle's rounds show.
       changes with step 2, not here.
 - [x] **Step 4, History rounds and special rounds** (Double Points, Blind Battle and the others).
 - [x] **Step 5a, how old your music is.** Release dates, from Spotify.
-- [ ] **Step 5b, genres and popularity.** From MusicBrainz and ListenBrainz.
+- [x] **Step 5b, genres and fame.** From Wikidata and Wikipedia. Needs an apply.
 
 ## 4. How it works underneath
 

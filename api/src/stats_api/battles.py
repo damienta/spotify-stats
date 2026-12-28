@@ -21,6 +21,7 @@ from statistics import median
 from typing import Any
 
 from stats_api.friends import name_key, taste_match
+from stats_api.genres import broad_genres
 from stats_api.roasts import AWARD_LINES, DRAW_LINES, ROASTS
 
 DAY = 1440
@@ -40,6 +41,12 @@ CLOSE = 0.05
 EXAMPLES = 3
 # Fewer plays than this with a known release year isn't enough to judge someone's era by.
 MIN_DATED = 100
+# Genres and fame count only when known for artists making up this much of someone's listening.
+MOSTLY = 0.5
+# A genre is part of someone's listening from this share of it.
+REAL_GENRE = 0.05
+# Under 100 views a day, an artist's Wikipedia page is one hardly anyone reads.
+HIDDEN_GEM_VIEWS = 3000
 # These carry the date they were put out again, not when the music was made.
 REISSUE = re.compile(
     r"remaster|anniversary|deluxe|re-?issue|greatest hits|best of|essential|collection|\blive\b",
@@ -55,6 +62,11 @@ def unpack(body: bytes) -> dict[str, Any]:
     return json.loads(gzip.decompress(body))
 
 
+# Track id -> the key of each artist on it -> their genres and monthly Wikipedia views, where
+# those have been looked up (stats_jobs.artist_facts).
+Facts = dict[str, dict[str, dict[str, Any]]]
+
+
 class Side:
     """One player's plays between two days, counted the ways the rounds need."""
 
@@ -65,6 +77,7 @@ class Side:
         first: int,
         last: int,
         years: dict[str, int] | None = None,
+        facts: Facts | None = None,
     ) -> None:
         self.name = name
         self.first, self.last = first, last
@@ -75,6 +88,7 @@ class Side:
         self.profile = profile
         # Track id -> the year it came out, where that's been looked up.
         self.years = years or {}
+        self.facts = facts or {}
         # Whether they've uploaded their Spotify history, so "first" really means first.
         self.history = bool(profile.get("history"))
         self.plays = [
@@ -138,6 +152,43 @@ class Side:
         return found
 
     @cached_property
+    def artist_facts(self) -> dict[str, dict[str, Any]]:
+        found: dict[str, dict[str, Any]] = {}
+        for s in self.song_plays:
+            key = self.artist_of(s)
+            facts = self.facts.get(self.songs[s][3], {}).get(key)
+            if facts:
+                found.setdefault(key, facts)
+        return found
+
+    def _mostly_known(self, keys: Iterable[str]) -> bool:
+        return sum(self.artist_secs[k] for k in keys) >= MOSTLY * self.total > 0
+
+    @cached_property
+    def genres(self) -> dict[str, list[str]]:
+        """Each artist's broad genres, or nothing if that's not known for most listening."""
+        found = {k: broad_genres(f["genres"]) for k, f in self.artist_facts.items()}
+        found = {k: genres for k, genres in found.items() if genres}
+        return found if self._mostly_known(found) else {}
+
+    @cached_property
+    def genre_shares(self) -> dict[str, float]:
+        """How much of their listening is to artists of each genre, out of those known. An artist
+        counts fully towards each of theirs, so these add up to more than one."""
+        known = sum(self.artist_secs[k] for k in self.genres)
+        secs: Counter[str] = Counter()
+        for key, genres in self.genres.items():
+            for genre in genres:
+                secs[genre] += self.artist_secs[key]
+        return {genre: n / known for genre, n in secs.items() if n >= REAL_GENRE * known}
+
+    @cached_property
+    def fame(self) -> dict[str, int]:
+        """Each artist's monthly Wikipedia views, or nothing if not known for most listening."""
+        found = {k: f["views"] for k, f in self.artist_facts.items()}
+        return found if self._mostly_known(found) else {}
+
+    @cached_property
     def last_played(self) -> dict[str, int]:
         return {self.artist_of(s): at // DAY for at, s, _ in self.plays}
 
@@ -198,7 +249,7 @@ class Score:
     track_id: str | None = None
     # That artist's key, so no artist comes up twice in a battle.
     artist: str | None = None
-    # The Roast only: the line to guess the subject of.
+    # Fills in {quote} in the question: the line to guess the subject of, or a genre.
     quote: str = ""
     # What's shown while people guess: some music and what it is, never a number.
     hint: str = ""
@@ -821,6 +872,88 @@ def time_traveller(d: Draw) -> Scores:
     return d.both(score)
 
 
+# What kind of music it is, and how famous, from Wikipedia.
+
+
+def rabbit_hole(d: Draw) -> Scores:
+    def score(me: Side, _: Side) -> Score | None:
+        shares = me.genre_shares
+        if not shares:
+            return None
+        # Their top artist of each genre, so the pictures show the range.
+        tops = [
+            next(k for k in me.top if genre in me.genres.get(k, ()))
+            for genre in sorted(shares, key=lambda g: -shares[g])
+        ]
+        count = len(shares)
+        return Score(
+            count,
+            f"{count} {'genre' if count == 1 else 'genres'}",
+            "each at least 5% of listening",
+            **d.artists(me, dict.fromkeys([*tops, *me.top[:9]]), "Some of their favourites"),
+        )
+
+    return d.both(score)
+
+
+def genre_rivalry(d: Draw) -> Scores:
+    shared = sorted(set(d.a.genre_shares) & set(d.b.genre_shares))
+    if not shared:
+        return None
+    genre = d.rng.choice(shared)
+
+    def score(me: Side, _: Side) -> Score:
+        share = me.genre_shares[genre]
+        fits = [k for k in me.top if genre in me.genres.get(k, ())]
+        clue = d.artists(me, fits[:9], f"Their {genre}")
+        return Score(share, percent(share), f"of listening is {genre}", quote=genre, **clue)
+
+    return d.both(score)
+
+
+def views_shown(views: float) -> str:
+    if views >= 1_000_000:
+        return f"{views / 1_000_000:.1f}M"
+    if views >= 1000:
+        return f"{views / 1000:.{0 if views >= 10_000 else 1}f}K"
+    return f"{views:.0f}"
+
+
+def mainstreamer(d: Draw) -> Scores:
+    def score(me: Side, _: Side) -> Score | None:
+        if not me.fame:
+            return None
+        # Half their listening is to artists more famous than this one, and half to less.
+        left = sum(me.artist_secs[k] for k in me.fame) / 2
+        for key in sorted(me.fame, key=lambda k: (me.fame[k], k)):
+            left -= me.artist_secs[key]
+            if left <= 0:
+                break
+        views = me.fame[key]
+        clue = d.artists(me, me.top[:9], "Most played")
+        detail = "a month on a typical artist's Wikipedia"
+        return Score(views, f"{views_shown(views)} views", detail, **clue)
+
+    return d.both(score)
+
+
+def underground_expert(d: Draw) -> Scores:
+    def score(me: Side, _: Side) -> Score | None:
+        regulars = [k for k in me.fame if me.artist_plays[k] >= REAL_PLAYS]
+        if not regulars:
+            return None
+        count = sum(me.fame[k] < HIDDEN_GEM_VIEWS for k in regulars)
+        obscure = sorted(regulars, key=lambda k: (me.fame[k], -me.artist_secs[k]))
+        return Score(
+            count,
+            f"{count} {'artist' if count == 1 else 'artists'}",
+            "with under 100 Wikipedia views a day",
+            **d.artists(me, obscure[:9], "Their least famous regulars"),
+        )
+
+    return d.both(score)
+
+
 def the_roast(d: Draw) -> Scores:
     """A line about one of them, to guess who. Never the ones their awards will use."""
     values = award_values(d.a), award_values(d.b)
@@ -828,7 +961,8 @@ def the_roast(d: Draw) -> Scores:
     apart = [
         title
         for title in values[0]
-        if title not in ending
+        if title in values[1]
+        and title not in ending
         and abs(values[0][title][0] - values[1][title][0])
         >= 0.1 * max(values[0][title][0], values[1][title][0])
     ]
@@ -923,6 +1057,14 @@ ROUNDS = [
           "C", "age", nostalgia_merchant, 0, lowest_wins=True),
     Round("time_traveller", "The Time Traveller", "More from before 2000?",
           "C", "age", time_traveller, 0.03),
+    Round("rabbit_hole", "The Rabbit Hole", "More kinds of music?",
+          "C", "genres", rabbit_hole, 3),
+    Round("genre_rivalry", "The Genre Rivalry", "More {quote}?",
+          "D", "genres", genre_rivalry, 0.1),
+    Round("mainstreamer", "The Mainstreamer", "More mainstream?",
+          "C", "fame", mainstreamer, 1000),
+    Round("underground_expert", "The Underground Expert", "More hidden gems?",
+          "C", "fame", underground_expert, 3),
     Round("day_one", "The Day One", "Who found {artist} first?",
           "A", "who was first", day_one, 0, lowest_wins=True, history=True),
     Round("loyalist", "The Loyalist", "More months loyal to one artist?",
@@ -1078,12 +1220,22 @@ def add_twists(rounds: list[dict[str, Any]], rng: random.Random) -> None:
 
 
 def award_values(side: Side) -> dict[str, tuple[float, str, str]]:
-    """Each award's number for this player, how it's shown, and what it is."""
+    """Each award's number for this player, how it's shown, and what it is. The Gatekeeper is
+    left out for someone whose artists aren't known."""
     plays, songs = len(side.plays), len(side.song_plays)
     top5 = sum(n for _, n in side.song_plays.most_common(5)) / plays
     daily = side.total / (side.last - side.first + 1)
     runs = side.album_runs
+    gatekeeper = {}
+    if side.fame:
+        gems = sum(side.artist_plays[k] for k, v in side.fame.items() if v < HIDDEN_GEM_VIEWS)
+        share = gems / plays
+        # The 0.1 keeps 1% against 0% from looking like the biggest gap there is.
+        gatekeeper = {
+            "The Gatekeeper": (0.1 + share, percent(share), "of plays are artists few look up")
+        }
     return {
+        **gatekeeper,
         "The NPC": (plays / songs, f"{plays / songs:.1f} plays", "of each song, on average"),
         "The One Song Merchant": (top5, percent(top5), "of plays are the same 5 songs"),
         "The Album Purist": (runs, percent(runs), "of plays follow another from the same album"),
@@ -1102,7 +1254,7 @@ def awards(a: Side, b: Side) -> dict[str, dict[str, str]]:
 
     def best(me: str, them: str, taken: str | None) -> str:
         return max(
-            (n for n in values[me] if n != taken),
+            (n for n in values[me] if n in values[them] and n != taken),
             key=lambda n: values[me][n][0] / max(values[them][n][0], 0.001),
         )
 
@@ -1133,6 +1285,7 @@ def battle(
     rng: random.Random,
     last: dict[str, Any] | None = None,
     years: dict[str, int] | None = None,
+    facts: Facts | None = None,
 ) -> dict[str, Any]:
     """The whole battle between two (name, profile) pairs. Only days inside both people's
     history count, so ten uploaded years don't beat two months by default."""
@@ -1140,7 +1293,8 @@ def battle(
     if not spans[0] or not spans[1]:
         raise NotEnough
     first, last_day = max(s[0] for s in spans), min(s[1] for s in spans)
-    left, right = Side(*a, first, last_day, years), Side(*b, first, last_day, years)
+    left = Side(*a, first, last_day, years, facts)
+    right = Side(*b, first, last_day, years, facts)
     if min(len(left.plays), len(right.plays)) < 20:
         raise NotEnough
     rounds = draw_rounds(left, right, length, rng, last)

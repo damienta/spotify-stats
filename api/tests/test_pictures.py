@@ -158,3 +158,12 @@ def test_the_job_merges_what_the_api_found_and_tidies_up(client):
     assert found_files() == []
     saved = s3_json(CATALOG_KEY)
     assert set(saved["tracks"]) == {"t1"} and set(saved["artists"]) == {"a1"}
+
+
+def test_battles_get_the_facts_about_each_tracks_artists(aws):
+    s3 = boto3.client("s3")
+    artists = [{"id": "a1", "name": "Nova  LANE"}, {"id": "a2", "name": "Not Looked Up"}]
+    known = {"genres": ["jazz"], "views": 5, "checked_at": 1}
+    body = {"tracks": {"t1": {"artists": artists}, "t2": None}, "facts": {"a1": known}}
+    s3.put_object(Bucket="data", Key=CATALOG_KEY, Body=json.dumps(body))
+    assert Pictures().facts(s3, "data") == {"t1": {"nova lane": known}}

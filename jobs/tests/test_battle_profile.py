@@ -42,6 +42,10 @@ def test_names_are_kept_once_and_times_are_on_the_listeners_clock(tmp_path):
     assert p["songs"] == [["One", 0, 0, "t1"], ["Two", 0, 0, "t2"]]
     assert p["song"] == [0, 0, 1]
     assert most_played(p, 1) == ["t1"]
+    # And one song by any other artist with ten plays, however far down it is.
+    songs = [["Hit", 0, 0, "t1"], *([f"S{n}", 1, 1, f"s{n}"] for n in range(5)), ["X", 2, 2, "x"]]
+    spread = {"songs": songs, "song": [0] * 20 + [1, 2, 3, 4, 5] * 2 + [2] + [6] * 9}
+    assert most_played(spread, 1) == ["t1", "s1"]
     assert p["sec"] == [200, 200, 200]
     # 23:30 UTC in July is 00:30 in London, the next day.
     assert [m % 1440 for m in p["at"]] == [10, 20, 30]

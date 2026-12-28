@@ -947,6 +947,7 @@ def new_battle(
             random.Random(),
             battles.get(user_id, previous) if previous else None,
             pictures.years(s3, bucket),
+            pictures.facts(s3, bucket),
         )
     except NotEnough:
         raise HTTPException(409, "not enough listening over the same days yet") from None
