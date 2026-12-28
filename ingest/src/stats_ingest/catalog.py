@@ -17,6 +17,9 @@ artwork from its servers.
     artist id → artist photo and link (found through the artist's most-played track)
     album id  → the album's tracklist in order (for album pages; the id comes from a track's
                 album link)
+
+The file also holds `facts`, each artist's genres and fame, which come from Wikipedia
+(stats_jobs.artist_facts).
 """
 
 from __future__ import annotations
@@ -170,6 +173,7 @@ class Catalog:
         self.tracks: dict[str, Any] = tracks or {}
         self.artists: dict[str, Any] = artists or {}
         self.albums: dict[str, Any] = {}
+        self.facts: dict[str, Any] = {}
         self.budget = budget
         # The current user's share of the budget (see `share`); the whole budget until set.
         self.limit = budget
@@ -197,6 +201,7 @@ class Catalog:
             time_limit_s=RUN_LIMIT_S,
         )
         catalog.albums = body.get("albums") or {}
+        catalog.facts = body.get("facts") or {}
         catalog._merge_found(s3, bucket)
         return catalog
 
@@ -245,6 +250,7 @@ class Catalog:
                 "tracks": self.tracks,
                 "artists": self.artists,
                 "albums": self.albums,
+                "facts": self.facts,
                 "paused_until": self.paused_until,
             },
             ensure_ascii=False,
@@ -252,6 +258,7 @@ class Catalog:
         s3.put_object(
             Bucket=bucket, Key=CATALOG_KEY, Body=body.encode(), ContentType="application/json"
         )
+        self.changed = False
         # Only now they're safely in the file.
         for start in range(0, len(self.found_keys), 1000):
             batch = self.found_keys[start : start + 1000]

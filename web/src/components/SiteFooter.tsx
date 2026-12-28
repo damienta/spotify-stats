@@ -59,7 +59,7 @@ export function SiteFooter() {
       </div>
       <div className="mx-auto flex max-w-5xl flex-wrap justify-between gap-2 border-t border-white/5 px-6 py-5 text-xs text-faint">
         <span>© {new Date().getFullYear()} Stats</span>
-        <span>Not made by or affiliated with Spotify. Gig data from Ticketmaster.</span>
+        <span>Not made by or affiliated with Spotify. Gig data from Ticketmaster. Genres and fame from Wikipedia.</span>
       </div>
     </footer>
   )

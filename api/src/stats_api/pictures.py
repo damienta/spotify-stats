@@ -23,6 +23,8 @@ from typing import Any
 
 import httpx
 
+from stats_api.battles import Facts
+from stats_api.friends import name_key
 from stats_ingest.catalog import (
     CATALOG_KEY,
     FOUND_PREFIX,
@@ -85,6 +87,7 @@ class Pictures:
         self.loaded_at = -MAIN_FILE_TTL_S
         self.tracks: dict[str, Any] = {}
         self.artists: dict[str, Any] = {}
+        self.artist_facts: dict[str, Any] = {}
         self.paused_until = 0.0
         self.fetch: Fetch | None = None
         # Its own client, kept open: a request's client closes when the request ends.
@@ -99,6 +102,7 @@ class Pictures:
             body = {}
         self.tracks = body.get("tracks") or {}
         self.artists = body.get("artists") or {}
+        self.artist_facts = body.get("facts") or {}
         self.paused_until = float(body.get("paused_until", 0))
         self.loaded_at = self.clock()
 
@@ -106,6 +110,20 @@ class Pictures:
         """When each track came out, for those the job has looked up."""
         self._refresh(s3, bucket)
         return {i: t["year"] for i, t in self.tracks.items() if t and t.get("year")}
+
+    def facts(self, s3: Any, bucket: str) -> Facts:
+        """The genres and fame of the artists on each track, for those the job has looked up."""
+        self._refresh(s3, bucket)
+        found = {}
+        for track_id, track in self.tracks.items():
+            known = {
+                name_key(a["name"]): self.artist_facts[a["id"]]
+                for a in (track or {}).get("artists", [])
+                if a["id"] in self.artist_facts
+            }
+            if known:
+                found[track_id] = known
+        return found
 
     def _api_pause(self, s3: Any, bucket: str) -> float:
         try:

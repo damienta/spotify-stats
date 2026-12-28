@@ -75,7 +75,7 @@ spotify-stats-data-<account>/
   listens/user=<id>/source=export/export.parquet the export, cleaned (13 MB for 431k plays)
   listens/user=<id>/source=api/<t>.jsonl         plays from each poll (small files)
   listens/user=<id>/source=api/compacted.parquet poll files merged by the stats job
-  catalog/spotify.json                           pictures and links, shared by all users
+  catalog/spotify.json                           pictures, links, genres and fame, shared by all users
 ```
 
 S3 holds every play ever, cheaply. Duplicates can exist in storage; they're removed whenever

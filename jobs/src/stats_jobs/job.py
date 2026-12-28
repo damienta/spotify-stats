@@ -36,6 +36,7 @@ from stats_ingest.storage import (
     listens_prefix,
     spotify_config_from_ssm,
 )
+from stats_jobs.artist_facts import add_facts, wiki_fetch
 from stats_jobs.battle_profile import battle_profile, most_played, pack
 from stats_jobs.catalog import Catalog, enrich, spotify_fetch
 from stats_jobs.concerts import (
@@ -215,7 +216,8 @@ def run_user(
     profile = battle_profile(con)
     s3.put_object(Bucket=bucket, Key=battle_profile_key(user_id), Body=pack(profile))
     if catalog:
-        # When their songs came out, for battles, with whatever lookups the pictures left over.
+        # When their songs came out and who by, for battles, with whatever lookups the pictures
+        # left over.
         for track_id in [*most_played(profile, YEARS_PER_USER), *FAMOUS_IDS]:
             catalog.add_year(track_id)
 
@@ -346,6 +348,13 @@ def handler(event: dict[str, Any], context: Any) -> dict[str, Any]:
     if concerts:
         concerts.save(s3, bucket)
         log.info(json.dumps({"ticketmaster_calls": concerts.calls}))
+    if catalog:
+        # Last, with everything else saved, because Wikipedia wants its requests well apart.
+        added = add_facts(
+            catalog, wiki_fetch(http), lambda: context.get_remaining_time_in_millis() / 1000
+        )
+        catalog.save(s3, bucket)
+        log.info(json.dumps({"artists_looked_up": added}))
     http.close()
     return {"users": len(results), "built": sum(not r.skipped for r in results)}
 

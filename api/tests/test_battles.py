@@ -18,6 +18,7 @@ from stats_api.battles import (
     decide,
     draw_rounds,
 )
+from stats_api.genres import broad_genres
 from stats_api.roasts import AWARD_LINES, ROASTS
 
 BY_ID = {r.id: r for r in ROUNDS}
@@ -176,12 +177,39 @@ def check_rules(rounds, length):
             assert r[s]["shown"] not in r[s]["hint"]
 
 
+GENRES = [
+    "hip hop",
+    "indie rock",
+    "house",
+    "pop",
+    "jazz",
+    "soul",
+    "k pop",
+    "reggae",
+    "metal",
+    "folk",
+    "latin",
+    "opera",
+]
+
+
 def test_a_thousand_random_battles_follow_the_rules():
     def sides(n):
         a, b = listener(n, days=130), listener(n + 100, days=130, offset=n * 12)
         ids = sorted({s[3] for p in (a, b) for s in p["songs"]})
         years = {i: 1970 + random.Random(i).randrange(55) for i in ids}
-        return Side("Ann", a, START, START + 129, years), Side("Bob", b, START, START + 129, years)
+        # What the lookups know: about nine artists in ten.
+        facts = {}
+        for i in ids:
+            key = i.removeprefix("id-").rsplit(" ", 1)[0].casefold()
+            rng = random.Random(key)
+            genres = [GENRES[min(int(rng.expovariate(0.4)), len(GENRES) - 1)] for _ in "ab"]
+            if rng.random() < 0.9:
+                facts[i] = {key: {"genres": genres, "views": int(10 ** rng.uniform(1, 6))}}
+        return (
+            Side("Ann", a, START, START + 129, years, facts),
+            Side("Bob", b, START, START + 129, years, facts),
+        )
 
     pairs = [sides(n) for n in range(5)]
     seen, lengths, obvious, clueless, lopsided = Counter(), Counter(), 0, 0, 0
@@ -296,6 +324,86 @@ def test_how_old_the_music_is_leaves_out_reissues_and_unknown_songs():
     assert go("time_traveller", a, many(99, "Y", "New")) is None  # Too few to judge by.
 
 
+FACTS = {
+    f"id-{artist}": {artist.casefold(): {"genres": genres, "views": views}}
+    for artist, genres, views in [
+        ("Rapper", ["hip hop", "pop rap", "house music"], 900_000),
+        ("Singer", ["neo soul", "contemporary r&b", "pop", "disco"], 40_000),
+        ("Band", ["indie rock"], 2_999),
+        ("Nobody", [], 0),
+    ]
+}
+
+
+def with_facts(name, plays, facts=FACTS):
+    return Side(name, profile(plays), START, START + 400, None, facts)
+
+
+def one_song_each(**plays):
+    return [p for artist, n in plays.items() for p in many(n, artist, artist)]
+
+
+def test_genre_and_fame_rounds_count_the_right_thing():
+    ann = with_facts("Ann", one_song_each(Rapper=60, Singer=20, Band=20))
+    bob = with_facts("Bob", one_song_each(Rapper=10, Singer=60, Nobody=30))
+
+    def go(round_id, seed=1):
+        return BY_ID[round_id].play(Draw(ann, bob, random.Random(seed), set()))
+
+    # Ann: hip-hop, electronic, R&B, pop, indie. Bob: the same without indie.
+    assert [s.value for s in go("rabbit_hole")] == [5, 4]
+    seen = {}
+    for seed in range(30):
+        a, b = go("genre_rivalry", seed)
+        assert a.quote == b.quote
+        seen[a.quote] = (round(a.value, 2), round(b.value, 2))
+    # Bob's unknown artist doesn't count against his genres.
+    assert seen["hip-hop"] == (0.6, 0.14)
+    assert seen["R&B and soul"] == (0.2, 0.86)
+    assert "indie" not in seen  # Only Ann plays it.
+    a, b = go("mainstreamer")
+    assert (a.shown, b.shown) == ("900K views", "40K views")
+    a, b = go("underground_expert")
+    assert (a.shown, b.shown) == ("1 artist", "1 artist")
+    assert battles.award_values(bob)["The Gatekeeper"][1] == "30%"
+
+
+def test_genre_and_fame_need_most_of_both_peoples_listening_to_be_known():
+    known = with_facts("Ann", one_song_each(Rapper=60))
+    unknown = with_facts("Bob", one_song_each(Rapper=40, Mystery=60))
+    draw = Draw(known, unknown, random.Random(1), set())
+    for round_id in ("rabbit_hole", "genre_rivalry", "mainstreamer", "underground_expert"):
+        assert BY_ID[round_id].play(draw) is None
+    titles = {award["title"] for award in battles.awards(known, unknown).values()}
+    assert "The Gatekeeper" not in titles
+
+
+def test_the_gatekeeper_needs_a_real_gap():
+    a = with_facts("Ann", one_song_each(Rapper=50, Band=50))
+    b = with_facts("Bob", one_song_each(Rapper=100))
+    assert battles.awards(a, b)["a"]["title"] == "The Gatekeeper"
+
+
+@pytest.mark.parametrize(
+    ("genres", "broad"),
+    [
+        (["pop rap", "hip hop", "contemporary r&b", "pop music"], ["hip-hop", "R&B and soul"]),
+        (["british hip hop", "grime (music genre)"], ["hip-hop"]),
+        (["k pop", "pop music"], ["K-pop and J-pop", "pop"]),
+        (["new flamenco", "urbano music", "art pop"], ["Latin music", "pop"]),
+        (["afrobeats", "reggae", "dancehall"], ["Afrobeats", "reggae and dancehall"]),
+        (["indie rock", "garage rock", "post punk revival"], ["indie", "rock"]),
+        (["alternative r&b", "trip hop", "jazz"], ["R&B and soul", "electronic music", "jazz and blues"]),
+        (["jungle music", "drum and bass", "dubstep"], ["electronic music"]),
+        (["rap metal", "folk punk", "blues rock"], ["metal and punk", "rock"]),
+        (["synth pop", "dance pop", "electropop"], ["pop"]),
+        (["rhythm and blues", "dub music", "spoken word"], ["R&B and soul", "reggae and dancehall"]),
+    ],
+)  # fmt: skip
+def test_wikipedias_genres_sort_into_broad_ones(genres, broad):
+    assert broad_genres(genres) == broad
+
+
 def test_the_roast_never_gives_a_name_away_or_repeats_the_ending():
     turned_up = 0
     for seed in range(20):
@@ -394,7 +502,8 @@ def test_average_joe_keeps_to_a_year_and_stays_average():
 
 def test_every_round_and_award_has_something_to_say():
     assert set(ROASTS) == set(BY_ID)
-    assert set(AWARD_LINES) == set(battles.award_values(side("Ann", A)))
+    known = with_facts("Ann", one_song_each(Rapper=60))
+    assert set(AWARD_LINES) == set(battles.award_values(known))
     result = battle(("Ann", listener(1)), ("Bob", listener(3)), 10, random.Random(1))
     assert result["score"]["a"] + result["score"]["b"] == 10
     assert "{" not in result["verdict"]

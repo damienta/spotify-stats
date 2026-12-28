@@ -84,6 +84,13 @@ export function Privacy() {
         </p>
       </Part>
 
+      <Part title="Genres and fame in battles">
+        <p>
+          To find out what kind of music an artist makes and how well known they are, we send Wikidata
+          and Wikipedia artist IDs and names only, never anything about you.
+        </p>
+      </Part>
+
       <Part title="Deleting your data">
         <p>
           In Settings, <strong className="text-white">Delete my data</strong> removes your account,
